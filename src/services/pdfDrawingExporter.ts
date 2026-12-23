@@ -20,6 +20,7 @@ export interface PDFExportOptions {
     powerMaxW: string;
     receivingCardQty?: number;
     receivingCardModel?: string;
+    structureSpec?: string;
   };
 }
 
@@ -152,7 +153,8 @@ export async function exportMultiPageTechnicalDrawingPDF(
       pdf.text(`Max Load: ${projectInfo.powerMaxW} W (~ ${(Number(projectInfo.powerMaxW) / 230).toFixed(1)} A) | Weight: ${projectInfo.totalWeightKg} kg`, 14 + col1W, tbY + 24);
       const rcModelStr = projectInfo.receivingCardModel ? ` (${projectInfo.receivingCardModel})` : '';
       pdf.text(`Receiving Cards: ${projectInfo.receivingCardQty || 1} Cards Total${rcModelStr} | Load limit: 80%`, 14 + col1W, tbY + 30);
-      pdf.text(`Structure: 80mm Depth | GI Sheet 2mm + MS Tube 40x20 & 50x25mm`, 14 + col1W, tbY + 36);
+      const structureText = projectInfo.structureSpec || '80mm Depth | GI Sheet 2mm + MS Tube 40x20 & 50x25mm';
+      pdf.text(`Structure: ${structureText}`, 14 + col1W, tbY + 36);
 
       // Column 3: Approval / Sign-off Title Block
       pdf.setFont('helvetica', 'bold');

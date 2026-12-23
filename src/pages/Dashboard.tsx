@@ -8,7 +8,8 @@ const SCENES = [
   { id: 'rental', name: 'Rental Cabinet', type: 'cabinet' },
   { id: 'cob', name: 'COB (Indoor)', type: 'module' },
   { id: 'gob', name: 'GOB (Indoor)', type: 'module' },
-  { id: 'gob_cabinet', name: 'GOB Cabinet Indoor', type: 'cabinet' }
+  { id: 'gob_cabinet', name: 'GOB Cabinet Indoor', type: 'cabinet' },
+  { id: 'sigma_cabinet', name: 'Sigma Cabinet Indoor (640x480)', type: 'cabinet' }
 ];
 
 const BRANDS = [
@@ -24,7 +25,8 @@ const PITCH_SETS = {
   rental: ['1.9', '2.6', '3.9'],
   cob: ['1.2', '1.5', '1.86', '2.0', '2.5', '3.0', '4.0'],
   gob: ['1.2', '1.5', '1.86', '2.0', '2.5', '3.0', '4.0'],
-  gob_cabinet: ['1.25', '1.53']
+  gob_cabinet: ['1.25', '1.53'],
+  sigma_cabinet: ['1.86', '2.0', '2.5', '3.0', '4.0']
 };
 
 const CONTROL_SYSTEMS = [
@@ -276,32 +278,40 @@ const Dashboard: React.FC = () => {
   // Physical specs
   const isRental = activeSceneId === 'rental';
   const isGobCabinet = activeSceneId === 'gob_cabinet';
-  
-  let unitW = moduleOrientation === 'vertical' ? 0.16 : 0.32;
-  let unitH = moduleOrientation === 'vertical' ? 0.32 : 0.16;
-  if (isRental) {
-    unitW = 0.5;
-    unitH = 0.5;
-  } else if (isGobCabinet) {
-    unitW = moduleOrientation === 'vertical' ? 0.3375 : 0.6; // 600mm or 337.5mm
-    unitH = moduleOrientation === 'vertical' ? 0.6 : 0.3375;
-  }
+  const isSigmaCabinet = activeSceneId === 'sigma_cabinet';
+  const isCabinetScene = isRental || isGobCabinet || isSigmaCabinet;
+
+  // Base horizontal/vertical unit dimensions for current scene
+  const horizUnitW = isRental ? 0.5 : (isSigmaCabinet ? 0.64 : (isGobCabinet ? 0.6 : 0.32));
+  const horizUnitH = isRental ? 0.5 : (isSigmaCabinet ? 0.48 : (isGobCabinet ? 0.3375 : 0.16));
+  const vertUnitW = isRental ? 0.5 : horizUnitH;
+  const vertUnitH = isRental ? 0.5 : horizUnitW;
+
+  const unitW = moduleOrientation === 'vertical' ? vertUnitW : horizUnitW;
+  const unitH = moduleOrientation === 'vertical' ? vertUnitH : horizUnitH;
+  const sigmaModCols = moduleOrientation === 'vertical' ? 3 : 2;
+  const sigmaModRows = moduleOrientation === 'vertical' ? 2 : 3;
+  const sigmaModulesPerCabinet = 6; // 640x480mm cabinet holds 2x3 = 6 pcs of 320x160mm modules
   
   const totalWidth = (widthCols * unitW).toFixed(2);
   const totalHeight = (heightRows * unitH).toFixed(2);
   const totalArea = (widthCols * unitW * heightRows * unitH).toFixed(2);
   const totalUnits = widthCols * heightRows;
+  const totalSigmaModules = totalUnits * sigmaModulesPerCabinet;
   
   // Power & Weight
   let totalWeight = "";
   if (isRental) {
     totalWeight = (totalUnits * 7.6).toFixed(1);
+  } else if (isSigmaCabinet) {
+    const weightPerSqm = 12; // Sigma Series spec: 12 kg/sqm (Mild Steel Cabinet)
+    totalWeight = (parseFloat(totalArea) * weightPerSqm).toFixed(1);
   } else {
     const weightPerSqm = 25; // User specified 25sqm weight (likely means 25kg/sqm)
     totalWeight = (parseFloat(totalArea) * weightPerSqm).toFixed(1);
   }
-  const maxPowerPerSqm = isGobCabinet ? 325 : (isOutdoor ? 800 : 600);
-  const typPowerPerSqm = isGobCabinet ? 160 : (isOutdoor ? 260 : 200);
+  const maxPowerPerSqm = isSigmaCabinet ? 440 : (isGobCabinet ? 325 : (isOutdoor ? 800 : 600));
+  const typPowerPerSqm = isSigmaCabinet ? 150 : (isGobCabinet ? 160 : (isOutdoor ? 260 : 200));
   const powerMax = (parseFloat(totalArea) * maxPowerPerSqm).toFixed(0);
   const powerTyp = (parseFloat(totalArea) * typPowerPerSqm).toFixed(0);
   const ampsMax = (Number(powerMax) / 230).toFixed(1);
@@ -320,6 +330,10 @@ const Dashboard: React.FC = () => {
     powerSupplyLabel = 'Main Power Cable';
     powerSupplyModel = '16A Power Line';
     powerSupplySpec = '1 Cable per 16 Cabinets';
+  } else if (isSigmaCabinet) {
+    powerSupplyQty = totalUnits;
+    powerSupplyModel = `${activePower.name} 5V 40A/60A`;
+    powerSupplySpec = '1 per 640x480mm Cabinet (AC 110V/220V ±10%, 50–60Hz)';
   } else if (isGobCabinet) {
     powerSupplyQty = totalUnits;
     powerSupplyModel = activePower.name;
@@ -355,12 +369,18 @@ const Dashboard: React.FC = () => {
   const rcColsNeeded = Math.ceil(widthCols / maxColsPerRC);
   const rcRowsNeeded = Math.ceil(heightRows / maxRowsPerRC);
 
-  const receivingCardQty = (isRental || isGobCabinet) ? totalUnits : (rcColsNeeded * rcRowsNeeded);
+  const receivingCardQty = isCabinetScene ? totalUnits : (rcColsNeeded * rcRowsNeeded);
   const getDefaultParams = () => [
     { id: '1', group: 'p1', category: 'Technology / Scene', label: 'Scene', value: activeScene.name, unit: '-' },
     { id: '2', group: 'p1', category: 'Pixel Pitch', label: 'Pitch', value: `P${activePitch}`, unit: 'mm' },
-    { id: '3', group: 'p1', category: 'Unit Size', label: 'Unit', value: `${unitW * 1000} x ${unitH * 1000}`, unit: 'mm' },
-    { id: '4', group: 'p1', category: 'Quantity', label: 'Total Pcs', value: `${widthCols} x ${heightRows} (${totalUnits})`, unit: isRental ? 'Cabinets' : 'Modules' },
+    { id: '3', group: 'p1', category: isCabinetScene ? 'Cabinet Size' : 'Unit Size', label: isCabinetScene ? 'Cabinet' : 'Unit', value: `${Number((unitW * 1000).toFixed(1))} x ${Number((unitH * 1000).toFixed(1))}`, unit: 'mm' },
+    { id: '4', group: 'p1', category: 'Quantity', label: 'Total Pcs', value: `${widthCols} x ${heightRows} (${totalUnits})`, unit: isCabinetScene ? 'Cabinets' : 'Modules' },
+    ...(isSigmaCabinet ? [
+      { id: '4a', group: 'p1', category: 'Suitable LED Module', label: 'Module Fit', value: `${moduleOrientation === 'vertical' ? '160 x 320' : '320 x 160'} (${totalSigmaModules} Pcs, 6/Cabinet)`, unit: 'mm' },
+      { id: '4b', group: 'p1', category: 'Cabinet Depth / Body', label: 'Depth', value: '74.0 mm Total (57.0 mm Body)', unit: 'mm' },
+      { id: '4c', group: 'p1', category: 'Rear Mounting Holes', label: 'Mounting', value: '4-Ø9.0 (580×432mm) / 4-M8 (580×408mm)', unit: 'mm' },
+      { id: '4d', group: 'p1', category: 'Cabinet Ports & IP', label: 'Interface', value: '220V In/Out · Top/Bottom/Side Signal · IP31/IP41', unit: 'Indoor' },
+    ] : []),
     { id: '5', group: 'p2', category: 'Display Dimensions', label: 'Dimensions (W x H)', value: `${formatLengthWithUnit(parseFloat(totalWidth), measurementUnit)} x ${formatLengthWithUnit(parseFloat(totalHeight), measurementUnit)}`, unit: measurementUnit },
     { id: '6', group: 'p2', category: 'Display Area', label: 'Total Area', value: formatAreaWithUnit(parseFloat(totalArea), measurementUnit), unit: measurementUnit === 'ft' || measurementUnit === 'in' ? 'sq ft' : 'm²' },
     { id: '7', group: 'p2', category: 'Resolution', label: 'Total Pixels', value: `${resW} x ${resH}`, unit: 'Pixels' },
@@ -373,15 +393,35 @@ const Dashboard: React.FC = () => {
 
   const panelSpec = isRental
     ? '500x500mm'
-    : (isGobCabinet
-      ? (moduleOrientation === 'vertical' ? '337.5x600mm' : '600x337.5mm')
-      : (moduleOrientation === 'vertical' ? '160x320mm' : '320x160mm'));
-  const panelTypeStr = isRental ? 'Rental' : (isGobCabinet ? 'GOB Cabinet' : (isOutdoor ? 'Outdoor' : 'Indoor'));
+    : (isSigmaCabinet
+      ? (moduleOrientation === 'vertical' ? '480x640mm' : '640x480mm')
+      : (isGobCabinet
+        ? (moduleOrientation === 'vertical' ? '337.5x600mm' : '600x337.5mm')
+        : (moduleOrientation === 'vertical' ? '160x320mm' : '320x160mm')));
+  const panelTypeStr = isRental ? 'Rental' : (isSigmaCabinet ? 'Sigma Indoor Cabinet' : (isGobCabinet ? 'GOB Cabinet' : (isOutdoor ? 'Outdoor' : 'Indoor')));
 
   const receivingCardModelStr = isGobCabinet ? 'Novastar' : activeCard.model;
-  const receivingCardSpecStr = isGobCabinet ? '1 per Cabinet' : `${activeCard.spec} (80% Safety Load limit)`;
+  const receivingCardSpecStr = isSigmaCabinet
+    ? `1 per ${panelSpec} Cabinet (Drives 6x 320x160mm Modules)`
+    : (isGobCabinet ? '1 per Cabinet' : `${activeCard.spec} (80% Safety Load limit)`);
 
-  const getDefaultBOM = () => [
+  const getDefaultBOM = () => isSigmaCabinet ? [
+    { id: 'b0', item: 'Sigma Indoor Cabinet', model: `Sigma 640x480 Cabinet (${panelSpec} × 74mm)`, qty: totalUnits, spec: '74mm Total Depth (57mm Body), Front Magnetic, 4-Ø9.0 (580×432) / 4-M8 (580×408), IP31/IP41' },
+    { id: 'b1', item: 'LED Module (320x160mm)', model: `${activeBrand.name} P${activePitch} Indoor SMD`, qty: totalSigmaModules, spec: `${moduleOrientation === 'vertical' ? '160x320mm' : '320x160mm'} Module (6 Pcs per ${panelSpec} Cabinet)` },
+    { id: 'b2', item: 'Receiving Card', model: receivingCardModelStr, qty: receivingCardQty, spec: receivingCardSpecStr },
+    { id: 'b3', item: 'Controller', model: `${activeControlBrand.name} ${activeProcessor.name}`, qty: 1, spec: `${activeProcessor.ports} Ports / ${activeProcessor.capacity.toLocaleString()} Pixels` },
+    { id: 'b4', item: powerSupplyLabel, model: powerSupplyModel, qty: powerSupplyQty, spec: powerSupplySpec },
+    { id: 'b5', item: 'Module 5V Power Cable', model: '5V DC Power Cable Splitter', qty: Math.ceil(totalSigmaModules / 2), spec: '1 DC Cable per 2 LED Modules (3 per Cabinet)' },
+    { id: 'b6', item: 'Receiving Card Power Cable', model: '5V DC Receiver Power Cable', qty: receivingCardQty, spec: '1 Power Cable per Receiving Card' },
+    { id: 'b7', item: 'Cat6 Signal Cable (RC Loop)', model: 'Cat6 Ethernet Patch Cord', qty: receivingCardQty, spec: 'Top/Bottom/Side Signal Port Loop (1 per Cabinet)' },
+    { id: 'b8', item: '16-Pin Data Flat Cable', model: 'HUB75 Data Ribbon Cable', qty: totalSigmaModules, spec: '1 Flat Cable per LED Module (6 per Cabinet)' },
+    { id: 'b9', item: '220V AC Power Loop Cable', model: 'AC 220V Input → Output Link Cable', qty: totalUnits, spec: 'Cabinet-to-Cabinet 220V Input (Bottom) to Output (Top) Loop' },
+    { id: 'b11', item: 'Wall Mounting Bolts & Kit', model: 'M8 / Ø9mm Anchor & Bracket Set', qty: totalUnits * 4, spec: '4× M8 (580×408mm) & 4× Ø9.0 (580×432mm) per Cabinet' },
+    { id: 'b12', item: 'Wall Mounting Sub-Frame', model: 'Slim Wall Mount Steel Frame', qty: `${Math.ceil((widthCols + 1) * parseFloat(totalHeight))} m`, spec: 'Aligned to 580mm (H) × 408/432mm (V) Cabinet Mounting Pitch' },
+    { id: 'b13', item: 'Module Magnets', model: 'M4 Magnet Stud Pillars', qty: totalSigmaModules * 6, spec: '6 Magnets per 320x160mm LED Module (36 per Cabinet)' },
+    { id: 'b14', item: 'Total Weight', model: 'Calculated Structural Load (12 kg/m²)', qty: 1, spec: `~ ${totalWeight} kg` },
+    { id: 'b15', item: 'Power Consumption', model: 'Maximum Load @ 230V (<440 W/m²)', qty: 1, spec: `${powerMax}W (Max) / ${powerTyp}W (Avg) / ~ ${ampsMax}A` },
+  ] : [
     { id: 'b1', item: 'LED Module', model: `${activeBrand.name} P${activePitch} ${panelTypeStr}`, qty: totalUnits, spec: `${panelSpec} Panel` },
     { id: 'b2', item: 'Receiving Card', model: receivingCardModelStr, qty: receivingCardQty, spec: receivingCardSpecStr },
     { id: 'b3', item: 'Controller', model: `${activeControlBrand.name} ${activeProcessor.name}`, qty: 1, spec: `${activeProcessor.ports} Ports / ${activeProcessor.capacity.toLocaleString()} Pixels` },
@@ -418,7 +458,7 @@ const Dashboard: React.FC = () => {
         display: 'grid', 
         gridTemplateColumns: `repeat(${widthCols}, 1fr)`, 
         width: '100%',
-        maxWidth: `${widthCols * (isRental ? 35 : 40)}px`,
+        maxWidth: `${widthCols * (isRental ? 35 : (isSigmaCabinet || isGobCabinet ? 55 : 40))}px`,
         aspectRatio: `${totalWidth} / ${totalHeight}`,
         background: `url("/images/indoor/Hawaii Sigma Indoor P2.5-01--01-01.jpg") center/cover`,
         boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)',
@@ -428,9 +468,16 @@ const Dashboard: React.FC = () => {
         {Array.from({ length: totalUnits }).map((_, i) => (
           <div key={i} style={{ 
             width: '100%', height: '100%', 
-            borderRight: '1px dashed rgba(255,255,255,0.3)',
-            borderBottom: '1px dashed rgba(255,255,255,0.3)'
-          }} />
+            borderRight: isSigmaCabinet ? '1.5px solid rgba(255,255,255,0.65)' : '1px dashed rgba(255,255,255,0.3)',
+            borderBottom: isSigmaCabinet ? '1.5px solid rgba(255,255,255,0.65)' : '1px dashed rgba(255,255,255,0.3)',
+            display: isSigmaCabinet ? 'grid' : 'block',
+            gridTemplateColumns: isSigmaCabinet ? `repeat(${sigmaModCols}, 1fr)` : undefined,
+            gridTemplateRows: isSigmaCabinet ? `repeat(${sigmaModRows}, 1fr)` : undefined
+          }}>
+            {isSigmaCabinet && Array.from({ length: sigmaModulesPerCabinet }).map((_, mIdx) => (
+              <div key={mIdx} style={{ borderRight: '1px dashed rgba(255,255,255,0.25)', borderBottom: '1px dashed rgba(255,255,255,0.25)' }} />
+            ))}
+          </div>
         ))}
 
         {/* Dimension Guides: Top (Width) */}
@@ -580,6 +627,10 @@ const Dashboard: React.FC = () => {
             resH={resH}
             totalUnits={totalUnits}
             isRental={isRental}
+            isCabinet={isCabinetScene}
+            isSigmaCabinet={isSigmaCabinet}
+            cabinetModuleCols={sigmaModCols}
+            cabinetModuleRows={sigmaModRows}
             processor={`${activeControlBrand.name} ${activeProcessor.name}`}
             powerSupply={powerSupplyModel}
             totalWeightKg={totalWeight}
@@ -641,7 +692,10 @@ const Dashboard: React.FC = () => {
           </div>
           <div>
             <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}><LayoutGrid size={12} style={{marginRight:'4px'}}/>AREA / QTY</div>
-            <div style={{ fontWeight: '700', fontSize: '1.2rem' }}>{formatAreaWithUnit(parseFloat(totalArea), measurementUnit)} / {totalUnits} Pcs</div>
+            <div style={{ fontWeight: '700', fontSize: '1.2rem' }}>{formatAreaWithUnit(parseFloat(totalArea), measurementUnit)} / {totalUnits} {isCabinetScene ? 'Cabs' : 'Pcs'}</div>
+            {isSigmaCabinet && (
+              <div style={{ fontSize: '0.7rem', color: '#0369a1', marginTop: '2px', fontWeight: '600' }}>{totalSigmaModules} × 320x160mm Mods</div>
+            )}
           </div>
           <div>
             <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}><Zap size={12} style={{marginRight:'4px'}}/>POWER (Max/Avg)</div>
@@ -747,18 +801,18 @@ const Dashboard: React.FC = () => {
             ))}
           </div>
 
-          {/* Module Orientation Control */}
+          {/* Module / Cabinet Orientation Control */}
           {!isRental && (
             <div style={{ marginTop: '12px' }}>
               <label style={{ fontSize: '0.7rem', color: '#64748b', display: 'block', marginBottom: '4px', fontWeight: '600' }}>
-                MODULE ORIENTATION
+                {isCabinetScene ? 'CABINET ORIENTATION' : 'MODULE ORIENTATION'}
               </label>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
                 <button
                   onClick={() => {
                     setModuleOrientation('horizontal');
-                    if (sizingMode === 'dimensions') handleDimensionsChange(targetWidthInput, targetHeightInput, measurementUnit, 0.32, 0.16);
-                    else if (sizingMode === 'target_area') handleTargetAreaChange(targetAreaInput, targetRatio, measurementUnit, 0.32, 0.16);
+                    if (sizingMode === 'dimensions') handleDimensionsChange(targetWidthInput, targetHeightInput, measurementUnit, horizUnitW, horizUnitH);
+                    else if (sizingMode === 'target_area') handleTargetAreaChange(targetAreaInput, targetRatio, measurementUnit, horizUnitW, horizUnitH);
                   }}
                   style={{
                     padding: '5px',
@@ -771,13 +825,13 @@ const Dashboard: React.FC = () => {
                     cursor: 'pointer'
                   }}
                 >
-                  ↔ 320x160mm
+                  ↔ {Number((horizUnitW * 1000).toFixed(1))}x{Number((horizUnitH * 1000).toFixed(1))}mm
                 </button>
                 <button
                   onClick={() => {
                     setModuleOrientation('vertical');
-                    if (sizingMode === 'dimensions') handleDimensionsChange(targetWidthInput, targetHeightInput, measurementUnit, 0.16, 0.32);
-                    else if (sizingMode === 'target_area') handleTargetAreaChange(targetAreaInput, targetRatio, measurementUnit, 0.16, 0.32);
+                    if (sizingMode === 'dimensions') handleDimensionsChange(targetWidthInput, targetHeightInput, measurementUnit, vertUnitW, vertUnitH);
+                    else if (sizingMode === 'target_area') handleTargetAreaChange(targetAreaInput, targetRatio, measurementUnit, vertUnitW, vertUnitH);
                   }}
                   style={{
                     padding: '5px',
@@ -790,9 +844,14 @@ const Dashboard: React.FC = () => {
                     cursor: 'pointer'
                   }}
                 >
-                  ↕ 160x320mm
+                  ↕ {Number((vertUnitW * 1000).toFixed(1))}x{Number((vertUnitH * 1000).toFixed(1))}mm
                 </button>
               </div>
+              {isSigmaCabinet && (
+                <div style={{ marginTop: '6px', fontSize: '0.7rem', color: '#0369a1', background: '#f0f9ff', border: '1px solid #bae6fd', borderRadius: '4px', padding: '5px 7px', fontWeight: '500' }}>
+                  74mm Depth (57mm Body) · 6× 320×160mm Modules/Cab ({totalSigmaModules} Total) · 4-Ø9.0 (580×432) & 4-M8 (580×408)
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -889,7 +948,7 @@ const Dashboard: React.FC = () => {
             <>
               <div style={{ marginBottom: '10px' }}>
                 <label style={{ fontSize: '0.75rem', color: '#64748b', display: 'block' }}>
-                  {isRental ? 'CABINET' : 'MODULE'} COLUMNS (W)
+                  {isCabinetScene ? 'CABINET' : 'MODULE'} COLUMNS (W)
                 </label>
                 <div style={{ display: 'flex', alignItems: 'center', marginTop: '4px' }}>
                   <button onClick={() => setWidthCols(Math.max(1, widthCols - 1))} style={{ width: '30px', height: '30px', border: '1px solid #cbd5e1', cursor: 'pointer', borderRadius: '4px 0 0 4px' }}>-</button>
@@ -907,7 +966,7 @@ const Dashboard: React.FC = () => {
               </div>
               <div style={{ marginBottom: '10px' }}>
                 <label style={{ fontSize: '0.75rem', color: '#64748b', display: 'block' }}>
-                  {isRental ? 'CABINET' : 'MODULE'} ROWS (H)
+                  {isCabinetScene ? 'CABINET' : 'MODULE'} ROWS (H)
                 </label>
                 <div style={{ display: 'flex', alignItems: 'center', marginTop: '4px' }}>
                   <button onClick={() => setHeightRows(Math.max(1, heightRows - 1))} style={{ width: '30px', height: '30px', border: '1px solid #cbd5e1', cursor: 'pointer', borderRadius: '4px 0 0 4px' }}>-</button>
@@ -1189,7 +1248,11 @@ const Dashboard: React.FC = () => {
             </div>
           </div>
           <div style={{ fontSize: '0.85rem', color: '#64748b' }}>
-            Unit Layout: {isRental ? '500x500mm Cabinet' : '320x160mm Module'}
+            Unit Layout: {isRental
+              ? '500x500mm Rental Cabinet'
+              : (isSigmaCabinet
+                ? `${panelSpec} Sigma Cabinet (6× 320x160mm Modules)`
+                : (isGobCabinet ? `${panelSpec} GOB Cabinet` : `${panelSpec} Module`))}
           </div>
         </div>
 
@@ -1215,6 +1278,10 @@ const Dashboard: React.FC = () => {
               resH={resH}
               totalUnits={totalUnits}
               isRental={isRental}
+              isCabinet={isCabinetScene}
+              isSigmaCabinet={isSigmaCabinet}
+              cabinetModuleCols={sigmaModCols}
+              cabinetModuleRows={sigmaModRows}
               processor={`${activeControlBrand.name} ${activeProcessor.name}`}
               powerSupply={powerSupplyModel}
               totalWeightKg={totalWeight}
@@ -1224,6 +1291,7 @@ const Dashboard: React.FC = () => {
               receivingCardMaxW={cardMaxW}
               receivingCardMaxH={cardMaxH}
               powerSupplyQty={powerSupplyQty}
+              measurementUnit={measurementUnit}
             />
           </div>
         )}

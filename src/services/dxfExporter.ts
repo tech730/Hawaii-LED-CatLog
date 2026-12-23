@@ -11,6 +11,10 @@ export interface DXFExportParams {
   resW: number;
   resH: number;
   totalUnits: number;
+  isSigmaCabinet?: boolean;
+  cabinetModuleCols?: number;
+  cabinetModuleRows?: number;
+  structureLabel?: string;
 }
 
 export function generateDXFContent(params: DXFExportParams): string {
@@ -26,11 +30,17 @@ export function generateDXFContent(params: DXFExportParams): string {
     totalHeightM,
     resW,
     resH,
-    totalUnits
+    totalUnits,
+    isSigmaCabinet,
+    cabinetModuleCols,
+    cabinetModuleRows,
+    structureLabel
   } = params;
 
   const totalWidthMm = widthCols * unitWidthMm;
   const totalHeightMm = heightRows * unitHeightMm;
+  const depthMm = isSigmaCabinet ? 74 : 80;
+  const bodyDepthMm = isSigmaCabinet ? 57 : 65;
 
   let dxf = `0
 SECTION
@@ -51,7 +61,7 @@ TABLE
 2
 LAYER
 70
-6
+7
 0
 LAYER
 2
@@ -90,6 +100,16 @@ STRUCTURE_80MM
 0
 62
 4
+6
+CONTINUOUS
+0
+LAYER
+2
+MOUNTING_HOLES
+70
+0
+62
+6
 6
 CONTINUOUS
 0
@@ -210,6 +230,23 @@ ${text}
 `;
   };
 
+  // Helper to add circle
+  const addCircle = (layer: string, cx: number, cy: number, radius: number) => {
+    dxf += `0
+CIRCLE
+8
+${layer}
+10
+${cx}
+20
+${cy}
+30
+0.0
+40
+${radius}
+`;
+  };
+
   // Helper to add line
   const addLine = (layer: string, x1: number, y1: number, x2: number, y2: number) => {
     dxf += `0
@@ -235,43 +272,126 @@ ${y2}
   addRect('OUTLINE', 0, 0, totalWidthMm, totalHeightMm);
   addText('TEXT', totalWidthMm / 2 - 150, -50, 40, '01: FRONT ELEVATION');
 
-  // 2. FRONT VIEW: Module Grid
+  // 2. FRONT VIEW: Module / Cabinet Grid
+  const subCols = cabinetModuleCols && cabinetModuleCols > 1 ? cabinetModuleCols : 1;
+  const subRows = cabinetModuleRows && cabinetModuleRows > 1 ? cabinetModuleRows : 1;
+
   for (let r = 0; r < heightRows; r++) {
     for (let c = 0; c < widthCols; c++) {
       const x1 = c * unitWidthMm;
       const y1 = r * unitHeightMm;
       const x2 = x1 + unitWidthMm;
       const y2 = y1 + unitHeightMm;
-      addRect('MODULE_GRID', x1, y1, x2, y2);
+      addRect(subCols > 1 || subRows > 1 ? 'OUTLINE' : 'MODULE_GRID', x1, y1, x2, y2);
+
+      // Draw inner 320x160mm module grid inside cabinet if applicable
+      if (subCols > 1 || subRows > 1) {
+        const modW = unitWidthMm / subCols;
+        const modH = unitHeightMm / subRows;
+        for (let sr = 0; sr < subRows; sr++) {
+          for (let sc = 0; sc < subCols; sc++) {
+            addRect('MODULE_GRID', x1 + sc * modW, y1 + sr * modH, x1 + (sc + 1) * modW, y1 + (sr + 1) * modH);
+          }
+        }
+      }
 
       const label = `C${c + 1}R${r + 1}`;
       addText('TEXT', x1 + unitWidthMm / 4, y1 + unitHeightMm / 2, Math.min(unitWidthMm, unitHeightMm) * 0.1, label);
     }
   }
 
-  // 3. TOP VIEW (80mm Depth Section) Positioned Above Front Elevation
+  // 3. TOP VIEW (74mm Cabinet or 80mm Structure Section) Positioned Above Front Elevation
   const topY1 = totalHeightMm + 250;
-  const topY2 = topY1 + 80; // 80mm Depth
+  const topY2 = topY1 + depthMm;
   addRect('OUTLINE', 0, topY1, totalWidthMm, topY2);
-  addText('TEXT', totalWidthMm / 2 - 150, topY2 + 20, 35, '02: TOP VIEW (80mm DEPTH)');
+  addText('TEXT', totalWidthMm / 2 - 150, topY2 + 20, 35, isSigmaCabinet ? '02: TOP VIEW (74.0mm DEPTH / 57.0mm BODY)' : '02: TOP VIEW (80mm DEPTH)');
 
-  // 5-Layer Stack Lines in Top View
-  addLine('STRUCTURE_80MM', 0, topY1 + 15, totalWidthMm, topY1 + 15); // LED Module Front (15mm)
-  addLine('STRUCTURE_80MM', 0, topY1 + 17, totalWidthMm, topY1 + 17); // GI Sheet 2mm
-  addLine('STRUCTURE_80MM', 0, topY1 + 37, totalWidthMm, topY1 + 37); // MS Tube 40x20mm
-  addLine('STRUCTURE_80MM', 0, topY1 + 62, totalWidthMm, topY1 + 62); // MS Tube 50x25mm
+  if (isSigmaCabinet) {
+    // 17mm LED Module Front + 57mm Cabinet Body = 74mm Total Depth
+    addLine('STRUCTURE_80MM', 0, topY1 + 17, totalWidthMm, topY1 + 17);
+    for (let c = 1; c < widthCols; c++) {
+      addLine('OUTLINE', c * unitWidthMm, topY1, c * unitWidthMm, topY2);
+    }
+    // 220V output & signal port markers per cabinet
+    for (let c = 0; c < widthCols; c++) {
+      const cx = c * unitWidthMm;
+      addRect('STRUCTURE_80MM', cx + 45, topY1 + 28, cx + 105, topY1 + 60); // 220V output
+      addRect('STRUCTURE_80MM', cx + unitWidthMm - 105, topY1 + 28, cx + unitWidthMm - 45, topY1 + 60); // Signal port
+    }
+  } else {
+    // 5-Layer Stack Lines in Top View
+    addLine('STRUCTURE_80MM', 0, topY1 + 15, totalWidthMm, topY1 + 15); // LED Module Front (15mm)
+    addLine('STRUCTURE_80MM', 0, topY1 + 17, totalWidthMm, topY1 + 17); // GI Sheet 2mm
+    addLine('STRUCTURE_80MM', 0, topY1 + 37, totalWidthMm, topY1 + 37); // MS Tube 40x20mm
+    addLine('STRUCTURE_80MM', 0, topY1 + 62, totalWidthMm, topY1 + 62); // MS Tube 50x25mm
+  }
 
-  // 4. SIDE VIEW (80mm Depth Vertical Section) Positioned to Right of Front Elevation
+  // 4. SIDE VIEW (74mm Cabinet or 80mm Vertical Section) Positioned to Right of Front Elevation
   const sideX1 = totalWidthMm + 250;
-  const sideX2 = sideX1 + 80; // 80mm Depth
+  const sideX2 = sideX1 + depthMm;
   addRect('OUTLINE', sideX1, 0, sideX2, totalHeightMm);
-  addText('TEXT', sideX1, -50, 35, '03: SIDE VIEW (80mm DEPTH)');
+  addText('TEXT', sideX1, -50, 35, isSigmaCabinet ? '03: SIDE VIEW (74.0mm DEPTH / 57.0mm BODY)' : '03: SIDE VIEW (80mm DEPTH)');
 
-  // 5-Layer Stack Lines in Side View
-  addLine('STRUCTURE_80MM', sideX1 + 15, 0, sideX1 + 15, totalHeightMm); // LED Module Front (15mm)
-  addLine('STRUCTURE_80MM', sideX1 + 17, 0, sideX1 + 17, totalHeightMm); // GI Sheet 2mm
-  addLine('STRUCTURE_80MM', sideX1 + 37, 0, sideX1 + 37, totalHeightMm); // MS Tube 40x20mm
-  addLine('STRUCTURE_80MM', sideX1 + 62, 0, sideX1 + 62, totalHeightMm); // MS Tube 50x25mm
+  if (isSigmaCabinet) {
+    // 17mm LED Module Front + 57mm Cabinet Body = 74mm Total Depth
+    addLine('STRUCTURE_80MM', sideX1 + 17, 0, sideX1 + 17, totalHeightMm);
+    for (let r = 1; r < heightRows; r++) {
+      addLine('OUTLINE', sideX1, r * unitHeightMm, sideX2, r * unitHeightMm);
+    }
+    // Side signal port in center of each cabinet
+    for (let r = 0; r < heightRows; r++) {
+      const cy = r * unitHeightMm + unitHeightMm / 2;
+      addRect('STRUCTURE_80MM', sideX1 + 32, cy - 22, sideX1 + 58, cy + 22);
+    }
+  } else {
+    // 5-Layer Stack Lines in Side View
+    addLine('STRUCTURE_80MM', sideX1 + 15, 0, sideX1 + 15, totalHeightMm); // LED Module Front (15mm)
+    addLine('STRUCTURE_80MM', sideX1 + 17, 0, sideX1 + 17, totalHeightMm); // GI Sheet 2mm
+    addLine('STRUCTURE_80MM', sideX1 + 37, 0, sideX1 + 37, totalHeightMm); // MS Tube 40x20mm
+    addLine('STRUCTURE_80MM', sideX1 + 62, 0, sideX1 + 62, totalHeightMm); // MS Tube 50x25mm
+  }
+
+  // 4b. REAR MOUNTING HOLE PATTERN VIEW for 640x480 Sigma Cabinet
+  if (isSigmaCabinet) {
+    const rearX0 = sideX2 + 350;
+    addRect('OUTLINE', rearX0, 0, rearX0 + totalWidthMm, totalHeightMm);
+    addText('TEXT', rearX0 + totalWidthMm / 2 - 220, -50, 35, '04: REAR MOUNTING HOLES (4-DIA9.0 @ 580x432 / 4-M8 @ 580x408)');
+
+    const isVert = unitHeightMm > unitWidthMm;
+    const holeSpanX = isVert ? 432 : 580;
+    const holeSpanY_D9 = isVert ? 580 : 432;
+    const holeSpanX_M8 = isVert ? 408 : 580;
+    const holeSpanY_M8 = isVert ? 580 : 408;
+
+    for (let r = 0; r < heightRows; r++) {
+      for (let c = 0; c < widthCols; c++) {
+        const x1 = rearX0 + c * unitWidthMm;
+        const y1 = r * unitHeightMm;
+        const cx = x1 + unitWidthMm / 2;
+        const cy = y1 + unitHeightMm / 2;
+        addRect('OUTLINE', x1, y1, x1 + unitWidthMm, y1 + unitHeightMm);
+        // Diagonal X-ribs
+        addLine('STRUCTURE_80MM', x1 + 35, y1 + 35, x1 + unitWidthMm - 35, y1 + unitHeightMm - 35);
+        addLine('STRUCTURE_80MM', x1 + unitWidthMm - 35, y1 + 35, x1 + 35, y1 + unitHeightMm - 35);
+
+        // 4-Ø9.0 Mounting Holes
+        const dx9 = holeSpanX / 2;
+        const dy9 = holeSpanY_D9 / 2;
+        addCircle('MOUNTING_HOLES', cx - dx9, cy - dy9, 4.5);
+        addCircle('MOUNTING_HOLES', cx + dx9, cy - dy9, 4.5);
+        addCircle('MOUNTING_HOLES', cx - dx9, cy + dy9, 4.5);
+        addCircle('MOUNTING_HOLES', cx + dx9, cy + dy9, 4.5);
+
+        // 4-M8 Mounting Holes
+        const dx8 = holeSpanX_M8 / 2;
+        const dy8 = holeSpanY_M8 / 2;
+        addCircle('MOUNTING_HOLES', cx - dx8, cy - dy8, 4.0);
+        addCircle('MOUNTING_HOLES', cx + dx8, cy - dy8, 4.0);
+        addCircle('MOUNTING_HOLES', cx - dx8, cy + dy8, 4.0);
+        addCircle('MOUNTING_HOLES', cx + dx8, cy + dy8, 4.0);
+      }
+    }
+  }
 
   // 5. Dimension Lines
   const dimOffset = 120;
@@ -292,8 +412,8 @@ ${y2}
   addRect('OUTLINE', tbX, tbY, tbX + tbW, tbY + tbH);
   addText('TEXT', tbX + 30, tbY + 220, 40, `HAWAII LED ARCHITECTURAL & STRUCTURAL DRAWING`);
   addText('TEXT', tbX + 30, tbY + 160, 30, `PROJECT: ${brandName} ${sceneName} (P${pitch}) | DRAWING NO: 4618`);
-  addText('TEXT', tbX + 30, tbY + 100, 25, `SCREEN: ${totalWidthM}m (W) x ${totalHeightM}m (H) | DEPTH: 80mm | RES: ${resW} x ${resH} px`);
-  addText('TEXT', tbX + 30, tbY + 40, 25, `FRAME: GI Sheet 2mm + MS Tube 40x20 & 50x25mm | UNITS: ${totalUnits} Pcs (${unitWidthMm}x${unitHeightMm}mm) | DATE: 13/07/2026`);
+  addText('TEXT', tbX + 30, tbY + 100, 25, `SCREEN: ${totalWidthM}m (W) x ${totalHeightM}m (H) | DEPTH: ${depthMm}mm (${bodyDepthMm}mm Body) | RES: ${resW} x ${resH} px`);
+  addText('TEXT', tbX + 30, tbY + 40, 25, `FRAME: ${structureLabel || 'GI Sheet 2mm + MS Tube 40x20 & 50x25mm'} | UNITS: ${totalUnits} Pcs (${unitWidthMm}x${unitHeightMm}mm) | DATE: 13/07/2026`);
 
   dxf += `0
 ENDSEC
