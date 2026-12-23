@@ -304,9 +304,18 @@ export const ScreenDrawingStudio: React.FC<ScreenDrawingProps> = (props) => {
   const renderTopViewContent = (theme: typeof currentTheme) => {
     if (props.isSigmaCabinet) {
       const cabSpan = 500 / props.widthCols;
+      // True-to-scale slim 74.0mm depth (57.0mm body + 17.0mm front module), clamped for legibility on wide walls
+      const totalDepthPx = Math.max(8, Math.min(24, (74 / Math.max(totalWidthMm, 640)) * 500));
+      const bodyDepthPx = totalDepthPx * (57 / 74);
+      const modDepthPx = totalDepthPx - bodyDepthPx;
+      const topY = 122;
+      const modY = topY + bodyDepthPx;
+      const botY = topY + totalDepthPx;
+      const midY = topY + totalDepthPx / 2;
+
       return (
         <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '30px auto', width: '100%', maxWidth: '820px' }}>
-          <svg viewBox="0 0 760 310" style={{ width: '100%', height: 'auto', background: 'transparent' }}>
+          <svg viewBox="0 0 760 295" style={{ width: '100%', height: 'auto', background: 'transparent' }}>
             <defs>
               <marker id={`arrowTopSig_${theme.bg.replace('#','')}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                 <path d="M 0 0 L 10 5 L 0 10 z" fill={theme.textMain} />
@@ -314,24 +323,24 @@ export const ScreenDrawingStudio: React.FC<ScreenDrawingProps> = (props) => {
             </defs>
 
             {/* 1. 57.0mm Cabinet Frame Body (Rear Section) */}
-            <rect x="120" y="112" width="500" height="24" fill={theme.gridFill} stroke={theme.textMain} strokeWidth="1.4" />
+            <rect x="120" y={topY} width="500" height={bodyDepthPx} fill={theme.gridFill} stroke={theme.textMain} strokeWidth="1.2" />
             {Array.from({ length: props.widthCols }).map((_, c) => {
               const cx = 120 + c * cabSpan;
               return (
                 <g key={c}>
                   {/* Cabinet joint divider */}
-                  {c > 0 && <line x1={cx} y1="112" x2={cx} y2="145" stroke={theme.gridBorder} strokeWidth="1.4" />}
+                  {c > 0 && <line x1={cx} y1={topY} x2={cx} y2={botY} stroke={theme.gridBorder} strokeWidth="1.1" />}
                   {/* Top center recessed latch */}
-                  <line x1={cx + cabSpan * 0.4} y1="112" x2={cx + cabSpan * 0.6} y2="112" stroke={theme.gridBorder} strokeWidth="2.2" />
+                  <line x1={cx + cabSpan * 0.4} y1={topY} x2={cx + cabSpan * 0.6} y2={topY} stroke={theme.gridBorder} strokeWidth="1.8" />
                 </g>
               );
             })}
 
             {/* 2. 17.0mm Front LED Modules (320x160mm) */}
-            <rect x="120" y="136" width="500" height="9" fill="#1e3a5f" stroke={theme.gridBorder} strokeWidth="1.2" />
+            <rect x="120" y={modY} width="500" height={modDepthPx} fill="#1e3a5f" stroke={theme.gridBorder} strokeWidth="1" />
             {Array.from({ length: props.widthCols * subCols }).map((_, m) => {
               const mx = 120 + m * (500 / (props.widthCols * subCols));
-              return <line key={m} x1={mx} y1="136" x2={mx} y2="145" stroke={theme.gridBorder} strokeWidth="0.7" strokeDasharray="2,1" />;
+              return <line key={m} x1={mx} y1={modY} x2={mx} y2={botY} stroke={theme.gridBorder} strokeWidth="0.6" strokeDasharray="1.5,1" />;
             })}
 
             {/* Total Width Dimension Line */}
@@ -342,31 +351,35 @@ export const ScreenDrawingStudio: React.FC<ScreenDrawingProps> = (props) => {
               {totalWidthMm} mm ({props.totalWidthM} m) — {props.widthCols} × {unitWidthMm}mm Cabinets
             </text>
 
-            {/* 57.0mm Body Depth Line */}
-            <line x1="636" y1="112" x2="636" y2="136" stroke="#f59e0b" strokeWidth="1.5" />
-            <line x1="630" y1="112" x2="642" y2="112" stroke="#f59e0b" strokeWidth="1.5" />
-            <line x1="630" y1="136" x2="642" y2="136" stroke="#f59e0b" strokeWidth="1.5" />
-            <text x="647" y="127" fill="#f59e0b" fontSize="11" fontWeight="bold">57.0 mm Body</text>
+            {/* 57.0mm Body Depth Line (Right) */}
+            <line x1="622" y1={topY} x2="640" y2={topY} stroke="#f59e0b" strokeWidth="0.9" strokeDasharray="2,2" />
+            <line x1="622" y1={modY} x2="640" y2={modY} stroke="#f59e0b" strokeWidth="0.9" strokeDasharray="2,2" />
+            <line x1="636" y1={topY} x2="636" y2={modY} stroke="#f59e0b" strokeWidth="1.5" />
+            <line x1="632" y1={topY} x2="640" y2={topY} stroke="#f59e0b" strokeWidth="1.4" />
+            <line x1="632" y1={modY} x2="640" y2={modY} stroke="#f59e0b" strokeWidth="1.4" />
+            <text x="646" y={topY + bodyDepthPx / 2 + 4} fill="#f59e0b" fontSize="11" fontWeight="bold">57.0 mm Body</text>
 
-            {/* 74.0mm Total Depth Line */}
-            <line x1="104" y1="112" x2="104" y2="145" stroke="#38bdf8" strokeWidth="1.5" />
-            <line x1="98" y1="112" x2="110" y2="112" stroke="#38bdf8" strokeWidth="1.5" />
-            <line x1="98" y1="145" x2="110" y2="145" stroke="#38bdf8" strokeWidth="1.5" />
-            <text x="94" y="132" fill="#38bdf8" fontSize="11.5" fontWeight="bold" textAnchor="end">74.0 mm</text>
-            <text x="94" y="144" fill="#38bdf8" fontSize="9.5" textAnchor="end">Total Depth</text>
+            {/* 74.0mm Total Depth Line (Left) */}
+            <line x1="100" y1={topY} x2="118" y2={topY} stroke="#38bdf8" strokeWidth="0.9" strokeDasharray="2,2" />
+            <line x1="100" y1={botY} x2="118" y2={botY} stroke="#38bdf8" strokeWidth="0.9" strokeDasharray="2,2" />
+            <line x1="104" y1={topY} x2="104" y2={botY} stroke="#38bdf8" strokeWidth="1.5" />
+            <line x1="100" y1={topY} x2="108" y2={topY} stroke="#38bdf8" strokeWidth="1.4" />
+            <line x1="100" y1={botY} x2="108" y2={botY} stroke="#38bdf8" strokeWidth="1.4" />
+            <text x="94" y={midY + 1} fill="#38bdf8" fontSize="11.5" fontWeight="bold" textAnchor="end">74.0 mm</text>
+            <text x="94" y={midY + 13} fill="#38bdf8" fontSize="9.5" textAnchor="end">Total Depth</text>
 
             {/* Clean Leader Callouts */}
-            <line x1="230" y1="205" x2="230" y2="146" stroke={theme.textMain} strokeWidth="1" markerEnd={`url(#arrowTopSig_${theme.bg.replace('#','')})`} />
-            <text x="230" y="222" textAnchor="middle" fill={theme.textMain} fontSize="12.5" fontWeight="500">
+            <line x1="230" y1="194" x2="230" y2={botY + 2} stroke={theme.textMain} strokeWidth="1" markerEnd={`url(#arrowTopSig_${theme.bg.replace('#','')})`} />
+            <text x="230" y="211" textAnchor="middle" fill={theme.textMain} fontSize="12.5" fontWeight="500">
               P{props.pitch} LED Modules ({modUnitW}×{modUnitH}mm · 17mm)
             </text>
 
-            <line x1="510" y1="242" x2="510" y2="124" stroke={theme.textMain} strokeWidth="1" markerEnd={`url(#arrowTopSig_${theme.bg.replace('#','')})`} />
-            <text x="510" y="259" textAnchor="middle" fill={theme.textMain} fontSize="12.5" fontWeight="500">
+            <line x1="510" y1="230" x2="510" y2={topY + bodyDepthPx / 2} stroke={theme.textMain} strokeWidth="1" markerEnd={`url(#arrowTopSig_${theme.bg.replace('#','')})`} />
+            <text x="510" y="247" textAnchor="middle" fill={theme.textMain} fontSize="12.5" fontWeight="500">
               57.0mm Cabinet Body (4-Ø9.0 / 4-M8 Rear Mount)
             </text>
 
-            <text x="370" y="294" fill={theme.textSub} fontSize="11.5" textAnchor="middle" fontWeight="bold">
+            <text x="370" y="280" fill={theme.textSub} fontSize="11.5" textAnchor="middle" fontWeight="bold">
               02: TOP VIEW — 640×480mm CABINET PROFILE (74.0mm TOTAL DEPTH / 57.0mm BODY)
             </text>
           </svg>
@@ -475,6 +488,16 @@ export const ScreenDrawingStudio: React.FC<ScreenDrawingProps> = (props) => {
   const renderSideViewContent = (theme: typeof currentTheme) => {
     if (props.isSigmaCabinet) {
       const cabH = 380 / props.heightRows;
+      // True-to-scale slim 74.0mm depth (57.0mm body + 17.0mm front module), clamped for legibility
+      const sideTotalDepthPx = Math.max(10, Math.min(26, (74 / Math.max(totalHeightMm, 480)) * 380));
+      const sideBodyDepthPx = sideTotalDepthPx * (57 / 74);
+      const sideModDepthPx = sideTotalDepthPx - sideBodyDepthPx;
+      const bodyX = 446;
+      const modX = bodyX + sideBodyDepthPx;
+      const frontX = bodyX + sideTotalDepthPx;
+      const bodyMidX = bodyX + sideBodyDepthPx / 2;
+      const portW = Math.max(4, Math.min(9, sideBodyDepthPx * 0.45));
+
       return (
         <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '30px auto', width: '100%', maxWidth: '750px' }}>
           <svg viewBox="0 0 700 490" style={{ width: '100%', height: 'auto', background: 'transparent' }}>
@@ -485,22 +508,22 @@ export const ScreenDrawingStudio: React.FC<ScreenDrawingProps> = (props) => {
             </defs>
 
             {/* Top Depth Dimensions: 74.0mm Total & 57.0mm Body */}
-            <line x1="426" y1="22" x2="478" y2="22" stroke="#38bdf8" strokeWidth="1.5" />
-            <line x1="426" y1="16" x2="426" y2="54" stroke="#38bdf8" strokeWidth="1" strokeDasharray="3,2" />
-            <line x1="478" y1="16" x2="478" y2="54" stroke="#38bdf8" strokeWidth="1" strokeDasharray="3,2" />
-            <text x="452" y="16" fill="#38bdf8" fontSize="12" fontWeight="bold" textAnchor="middle">74.0 mm</text>
+            <line x1={bodyX} y1="22" x2={frontX} y2="22" stroke="#38bdf8" strokeWidth="1.5" />
+            <line x1={bodyX} y1="16" x2={bodyX} y2="54" stroke="#38bdf8" strokeWidth="0.9" strokeDasharray="3,2" />
+            <line x1={frontX} y1="16" x2={frontX} y2="54" stroke="#38bdf8" strokeWidth="0.9" strokeDasharray="3,2" />
+            <text x={bodyX + sideTotalDepthPx / 2} y="15" fill="#38bdf8" fontSize="11.5" fontWeight="bold" textAnchor="middle">74.0 mm</text>
 
-            <line x1="426" y1="42" x2="466" y2="42" stroke="#f59e0b" strokeWidth="1.5" />
-            <line x1="466" y1="36" x2="466" y2="54" stroke="#f59e0b" strokeWidth="1" strokeDasharray="2,2" />
-            <text x="446" y="37" fill="#f59e0b" fontSize="10.5" fontWeight="bold" textAnchor="middle">57.0</text>
+            <line x1={bodyX} y1="42" x2={modX} y2="42" stroke="#f59e0b" strokeWidth="1.5" />
+            <line x1={modX} y1="36" x2={modX} y2="54" stroke="#f59e0b" strokeWidth="0.9" strokeDasharray="2,2" />
+            <text x={bodyX - 6} y="45" fill="#f59e0b" fontSize="10" fontWeight="bold" textAnchor="end">57.0 mm Body</text>
 
             {/* Top Locating Pin */}
-            <rect x="446" y="50" width="6" height="6" rx="1" fill={theme.textSub} />
+            <rect x={bodyMidX - 2} y="51" width="4" height="5" rx="0.8" fill={theme.textSub} />
 
             {/* 57.0mm Cabinet Body (Rear) */}
-            <rect x="426" y="56" width="40" height="380" fill={theme.gridFill} stroke={theme.textMain} strokeWidth="1.4" />
+            <rect x={bodyX} y="56" width={sideBodyDepthPx} height="380" fill={theme.gridFill} stroke={theme.textMain} strokeWidth="1.2" />
             {/* 17.0mm Front LED Modules */}
-            <rect x="466" y="56" width="12" height="380" fill="#1e3a5f" stroke={theme.gridBorder} strokeWidth="1.2" />
+            <rect x={modX} y="56" width={sideModDepthPx} height="380" fill="#1e3a5f" stroke={theme.gridBorder} strokeWidth="1" />
 
             {/* Per-cabinet joints, 3x160mm module divisions, side signal ports, lock holes */}
             {Array.from({ length: props.heightRows }).map((_, r) => {
@@ -508,47 +531,47 @@ export const ScreenDrawingStudio: React.FC<ScreenDrawingProps> = (props) => {
               const midY = cy + cabH / 2;
               return (
                 <g key={r}>
-                  {r > 0 && <line x1="426" y1={cy} x2="478" y2={cy} stroke={theme.gridBorder} strokeWidth="1.4" />}
+                  {r > 0 && <line x1={bodyX} y1={cy} x2={frontX} y2={cy} stroke={theme.gridBorder} strokeWidth="1.2" />}
                   {/* Module subdivisions inside each cabinet */}
                   {Array.from({ length: subRows - 1 }).map((_, sr) => {
                     const modLineY = cy + (sr + 1) * (cabH / subRows);
-                    return <line key={sr} x1="466" y1={modLineY} x2="478" y2={modLineY} stroke={theme.gridBorder} strokeWidth="0.7" strokeDasharray="2,1" />;
+                    return <line key={sr} x1={modX} y1={modLineY} x2={frontX} y2={modLineY} stroke={theme.gridBorder} strokeWidth="0.6" strokeDasharray="1.5,1" />;
                   })}
                   {/* Side Signal Port (center of cabinet side wall) */}
-                  <rect x="440" y={midY - Math.min(12, cabH * 0.14)} width="14" height={Math.min(24, cabH * 0.28)} rx="1.5" fill="none" stroke={theme.cardColor} strokeWidth="1.3" />
+                  <rect x={bodyMidX - portW / 2} y={midY - Math.min(10, cabH * 0.12)} width={portW} height={Math.min(20, cabH * 0.24)} rx="1" fill="none" stroke={theme.cardColor} strokeWidth="1.1" />
                   {/* Top & Bottom Side Alignment / Lock Holes */}
-                  <circle cx="447" cy={cy + cabH * 0.16} r="2.2" fill="none" stroke={theme.textSub} strokeWidth="1" />
-                  <circle cx="447" cy={cy + cabH * 0.84} r="2.2" fill="none" stroke={theme.textSub} strokeWidth="1" />
+                  <circle cx={bodyMidX} cy={cy + cabH * 0.16} r="1.6" fill="none" stroke={theme.textSub} strokeWidth="0.9" />
+                  <circle cx={bodyMidX} cy={cy + cabH * 0.84} r="1.6" fill="none" stroke={theme.textSub} strokeWidth="0.9" />
                 </g>
               );
             })}
 
             {/* Leader Callouts */}
-            <line x1="365" y1="115" x2="467" y2="115" stroke={theme.textMain} strokeWidth="1" markerEnd={`url(#arrowSideSig_${theme.bg.replace('#','')})`} />
+            <line x1="365" y1="115" x2={modX + sideModDepthPx / 2} y2="115" stroke={theme.textMain} strokeWidth="1" markerEnd={`url(#arrowSideSig_${theme.bg.replace('#','')})`} />
             <text x="355" y="119" textAnchor="end" fill={theme.textMain} fontSize="14" fontWeight="500">
               P{props.pitch} Front LED Modules ({modUnitW}×{modUnitH}mm · 17mm)
             </text>
 
-            <line x1="365" y1={56 + cabH * 0.5} x2="439" y2={56 + cabH * 0.5} stroke={theme.cardColor} strokeWidth="1.2" markerEnd={`url(#arrowSideSig_${theme.bg.replace('#','')})`} />
+            <line x1="365" y1={56 + cabH * 0.5} x2={bodyMidX - portW / 2 - 1} y2={56 + cabH * 0.5} stroke={theme.cardColor} strokeWidth="1.2" markerEnd={`url(#arrowSideSig_${theme.bg.replace('#','')})`} />
             <text x="355" y={56 + cabH * 0.5 + 4} textAnchor="end" fill={theme.cardColor} fontSize="14" fontWeight="600">
               Side Signal Port (Inter-Cabinet RJ45)
             </text>
 
-            <line x1="365" y1="305" x2="425" y2="305" stroke={theme.textMain} strokeWidth="1" markerEnd={`url(#arrowSideSig_${theme.bg.replace('#','')})`} />
+            <line x1="365" y1="305" x2={bodyX - 1} y2="305" stroke={theme.textMain} strokeWidth="1" markerEnd={`url(#arrowSideSig_${theme.bg.replace('#','')})`} />
             <text x="355" y="309" textAnchor="end" fill={theme.textMain} fontSize="14" fontWeight="500">
               57.0mm Cabinet Body (Rear 4-Ø9.0 / 4-M8)
             </text>
 
-            <line x1="365" y1="375" x2="444" y2={56 + (props.heightRows - 1) * cabH + cabH * 0.84} stroke={theme.textSub} strokeWidth="1" markerEnd={`url(#arrowSideSig_${theme.bg.replace('#','')})`} />
+            <line x1="365" y1="375" x2={bodyMidX - 2} y2={56 + (props.heightRows - 1) * cabH + cabH * 0.84} stroke={theme.textSub} strokeWidth="1" markerEnd={`url(#arrowSideSig_${theme.bg.replace('#','')})`} />
             <text x="355" y="379" textAnchor="end" fill={theme.textSub} fontSize="13.5" fontWeight="500">
               Side Quick-Lock &amp; Alignment Pins
             </text>
 
             {/* Height Dimension Line */}
-            <line x1="510" y1="56" x2="510" y2="436" stroke="#22c55e" strokeWidth="1.5" />
-            <line x1="502" y1="56" x2="518" y2="56" stroke="#22c55e" strokeWidth="1.5" />
-            <line x1="502" y1="436" x2="518" y2="436" stroke="#22c55e" strokeWidth="1.5" />
-            <text x="530" y="246" fill="#22c55e" fontSize="14.5" fontWeight="bold" transform="rotate(90 530 246)" textAnchor="middle">
+            <line x1={frontX + 26} y1="56" x2={frontX + 26} y2="436" stroke="#22c55e" strokeWidth="1.5" />
+            <line x1={frontX + 18} y1="56" x2={frontX + 34} y2="56" stroke="#22c55e" strokeWidth="1.5" />
+            <line x1={frontX + 18} y1="436" x2={frontX + 34} y2="436" stroke="#22c55e" strokeWidth="1.5" />
+            <text x={frontX + 46} y="246" fill="#22c55e" fontSize="14.5" fontWeight="bold" transform={`rotate(90 ${frontX + 46} 246)`} textAnchor="middle">
               {totalHeightMm} mm ({props.heightRows} × {unitHeightMm}mm Cabinets)
             </text>
 
