@@ -294,7 +294,7 @@ export const ScreenDrawingStudio: React.FC<ScreenDrawingProps> = (props) => {
       const cabSpan = 500 / props.widthCols;
       return (
         <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '30px auto', width: '100%', maxWidth: '820px' }}>
-          <svg viewBox="0 0 760 400" style={{ width: '100%', height: 'auto', background: 'transparent' }}>
+          <svg viewBox="0 0 760 310" style={{ width: '100%', height: 'auto', background: 'transparent' }}>
             <defs>
               <marker id={`arrowTopSig_${theme.bg.replace('#','')}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                 <path d="M 0 0 L 10 5 L 0 10 z" fill={theme.textMain} />
@@ -302,83 +302,59 @@ export const ScreenDrawingStudio: React.FC<ScreenDrawingProps> = (props) => {
             </defs>
 
             {/* 1. 57.0mm Cabinet Frame Body (Rear Section) */}
-            <rect x="120" y="132" width="500" height="24" fill={theme.gridFill} stroke={theme.textMain} strokeWidth="1.4" />
+            <rect x="120" y="112" width="500" height="24" fill={theme.gridFill} stroke={theme.textMain} strokeWidth="1.4" />
             {Array.from({ length: props.widthCols }).map((_, c) => {
               const cx = 120 + c * cabSpan;
-              const portW = Math.min(26, cabSpan * 0.22);
               return (
                 <g key={c}>
                   {/* Cabinet joint divider */}
-                  {c > 0 && <line x1={cx} y1="132" x2={cx} y2="165" stroke={theme.gridBorder} strokeWidth="1.4" />}
-                  {/* 220V output port (top-left of each cabinet) */}
-                  <rect x={cx + cabSpan * 0.1} y="137" width={portW} height="12" rx="1.5" fill="none" stroke={theme.powerCable} strokeWidth="1.2" />
-                  <circle cx={cx + cabSpan * 0.1 + portW / 2} cy="143" r="2" fill={theme.powerCable} />
+                  {c > 0 && <line x1={cx} y1="112" x2={cx} y2="145" stroke={theme.gridBorder} strokeWidth="1.4" />}
                   {/* Top center recessed latch */}
-                  <line x1={cx + cabSpan * 0.42} y1="132" x2={cx + cabSpan * 0.58} y2="132" stroke={theme.gridBorder} strokeWidth="2.5" />
-                  {/* Signal port (top-right of each cabinet) */}
-                  <rect x={cx + cabSpan * 0.9 - portW} y="137" width={portW} height="12" rx="1.5" fill="none" stroke={theme.cardColor} strokeWidth="1.2" />
-                  {/* Top alignment pins */}
-                  <circle cx={cx + cabSpan * 0.04} cy="144" r="1.8" fill={theme.textSub} />
-                  <circle cx={cx + cabSpan * 0.96} cy="144" r="1.8" fill={theme.textSub} />
+                  <line x1={cx + cabSpan * 0.4} y1="112" x2={cx + cabSpan * 0.6} y2="112" stroke={theme.gridBorder} strokeWidth="2.2" />
                 </g>
               );
             })}
 
             {/* 2. 17.0mm Front LED Modules (320x160mm) */}
-            <rect x="120" y="156" width="500" height="9" fill="#1e3a5f" stroke={theme.gridBorder} strokeWidth="1.2" />
+            <rect x="120" y="136" width="500" height="9" fill="#1e3a5f" stroke={theme.gridBorder} strokeWidth="1.2" />
             {Array.from({ length: props.widthCols * subCols }).map((_, m) => {
               const mx = 120 + m * (500 / (props.widthCols * subCols));
-              return <line key={m} x1={mx} y1="156" x2={mx} y2="165" stroke={theme.gridBorder} strokeWidth="0.7" strokeDasharray="2,1" />;
+              return <line key={m} x1={mx} y1="136" x2={mx} y2="145" stroke={theme.gridBorder} strokeWidth="0.7" strokeDasharray="2,1" />;
             })}
-            {Array.from({ length: props.widthCols }).map((_, c) => (
-              <text key={c} x={120 + (c + 0.5) * cabSpan} y="179" fill={theme.textMain} fontSize="8.5" textAnchor="middle" fontWeight="bold">
-                CAB {c + 1} ({unitWidthMm}mm)
-              </text>
-            ))}
 
             {/* Total Width Dimension Line */}
-            <line x1="120" y1="86" x2="620" y2="86" stroke="#22c55e" strokeWidth="1.5" />
-            <line x1="120" y1="76" x2="120" y2="96" stroke="#22c55e" strokeWidth="1.5" />
-            <line x1="620" y1="76" x2="620" y2="96" stroke="#22c55e" strokeWidth="1.5" />
-            <text x="370" y="76" fill="#22c55e" fontSize="14.5" fontWeight="bold" textAnchor="middle">
+            <line x1="120" y1="68" x2="620" y2="68" stroke="#22c55e" strokeWidth="1.5" />
+            <line x1="120" y1="58" x2="120" y2="78" stroke="#22c55e" strokeWidth="1.5" />
+            <line x1="620" y1="58" x2="620" y2="78" stroke="#22c55e" strokeWidth="1.5" />
+            <text x="370" y="58" fill="#22c55e" fontSize="14.5" fontWeight="bold" textAnchor="middle">
               {totalWidthMm} mm ({props.totalWidthM} m) — {props.widthCols} × {unitWidthMm}mm Cabinets
             </text>
 
             {/* 57.0mm Body Depth Line */}
-            <line x1="636" y1="132" x2="636" y2="156" stroke="#f59e0b" strokeWidth="1.5" />
-            <line x1="630" y1="132" x2="642" y2="132" stroke="#f59e0b" strokeWidth="1.5" />
-            <line x1="630" y1="156" x2="642" y2="156" stroke="#f59e0b" strokeWidth="1.5" />
-            <text x="647" y="147" fill="#f59e0b" fontSize="11" fontWeight="bold">57.0 mm Body</text>
+            <line x1="636" y1="112" x2="636" y2="136" stroke="#f59e0b" strokeWidth="1.5" />
+            <line x1="630" y1="112" x2="642" y2="112" stroke="#f59e0b" strokeWidth="1.5" />
+            <line x1="630" y1="136" x2="642" y2="136" stroke="#f59e0b" strokeWidth="1.5" />
+            <text x="647" y="127" fill="#f59e0b" fontSize="11" fontWeight="bold">57.0 mm Body</text>
 
             {/* 74.0mm Total Depth Line */}
-            <line x1="104" y1="132" x2="104" y2="165" stroke="#38bdf8" strokeWidth="1.5" />
-            <line x1="98" y1="132" x2="110" y2="132" stroke="#38bdf8" strokeWidth="1.5" />
-            <line x1="98" y1="165" x2="110" y2="165" stroke="#38bdf8" strokeWidth="1.5" />
-            <text x="94" y="152" fill="#38bdf8" fontSize="11.5" fontWeight="bold" textAnchor="end">74.0 mm</text>
-            <text x="94" y="164" fill="#38bdf8" fontSize="9.5" textAnchor="end">Total Depth</text>
+            <line x1="104" y1="112" x2="104" y2="145" stroke="#38bdf8" strokeWidth="1.5" />
+            <line x1="98" y1="112" x2="110" y2="112" stroke="#38bdf8" strokeWidth="1.5" />
+            <line x1="98" y1="145" x2="110" y2="145" stroke="#38bdf8" strokeWidth="1.5" />
+            <text x="94" y="132" fill="#38bdf8" fontSize="11.5" fontWeight="bold" textAnchor="end">74.0 mm</text>
+            <text x="94" y="144" fill="#38bdf8" fontSize="9.5" textAnchor="end">Total Depth</text>
 
-            {/* Leader Callouts */}
-            <line x1="175" y1="220" x2="175" y2="166" stroke={theme.textMain} strokeWidth="1" markerEnd={`url(#arrowTopSig_${theme.bg.replace('#','')})`} />
-            <text x="175" y="236" textAnchor="middle" fill={theme.textMain} fontSize="12" fontWeight="500">
+            {/* Clean Leader Callouts */}
+            <line x1="230" y1="205" x2="230" y2="146" stroke={theme.textMain} strokeWidth="1" markerEnd={`url(#arrowTopSig_${theme.bg.replace('#','')})`} />
+            <text x="230" y="222" textAnchor="middle" fill={theme.textMain} fontSize="12.5" fontWeight="500">
               P{props.pitch} LED Modules ({modUnitW}×{modUnitH}mm · 17mm)
             </text>
 
-            <line x1="335" y1="262" x2={120 + cabSpan * 0.16} y2="149" stroke={theme.powerCable} strokeWidth="1" markerEnd={`url(#arrowTopSig_${theme.bg.replace('#','')})`} />
-            <text x="335" y="278" textAnchor="middle" fill={theme.powerCable} fontSize="12" fontWeight="600">
-              220V Output Port (Top-Left) / 220V Input (Bottom-Left)
-            </text>
-
-            <line x1="485" y1="302" x2={120 + cabSpan * 0.84} y2="149" stroke={theme.cardColor} strokeWidth="1" markerEnd={`url(#arrowTopSig_${theme.bg.replace('#','')})`} />
-            <text x="485" y="318" textAnchor="middle" fill={theme.cardColor} fontSize="12" fontWeight="600">
-              Signal Port RJ45 (Top-Right &amp; Bottom-Right)
-            </text>
-
-            <line x1="595" y1="340" x2="595" y2="144" stroke={theme.textMain} strokeWidth="1" markerEnd={`url(#arrowTopSig_${theme.bg.replace('#','')})`} />
-            <text x="595" y="356" textAnchor="middle" fill={theme.textMain} fontSize="12" fontWeight="500">
+            <line x1="510" y1="242" x2="510" y2="124" stroke={theme.textMain} strokeWidth="1" markerEnd={`url(#arrowTopSig_${theme.bg.replace('#','')})`} />
+            <text x="510" y="259" textAnchor="middle" fill={theme.textMain} fontSize="12.5" fontWeight="500">
               57.0mm Cabinet Body (4-Ø9.0 / 4-M8 Rear Mount)
             </text>
 
-            <text x="370" y="388" fill={theme.textSub} fontSize="11.5" textAnchor="middle" fontWeight="bold">
+            <text x="370" y="294" fill={theme.textSub} fontSize="11.5" textAnchor="middle" fontWeight="bold">
               02: TOP VIEW — 640×480mm CABINET PROFILE (74.0mm TOTAL DEPTH / 57.0mm BODY)
             </text>
           </svg>
