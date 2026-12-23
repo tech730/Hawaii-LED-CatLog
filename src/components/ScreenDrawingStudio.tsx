@@ -67,7 +67,7 @@ export const ScreenDrawingStudio: React.FC<ScreenDrawingProps> = (props) => {
   const isDenseGrid = props.widthCols > 8 || props.heightRows > 8;
   const isUltraDenseGrid = props.widthCols > 14 || props.heightRows > 12;
   const structureSpecText = props.isSigmaCabinet
-    ? `74.0mm Depth (57.0mm Body) | 640x480mm Cabinet | 4-Dia9.0 (580x432) / 4-M8 (580x408)`
+    ? `74mm Depth (57mm Body) | 4-Dia9.0 (580x432) / 4-M8`
     : '80mm Depth | GI Sheet 2mm + MS Tube 40x20 & 50x25mm';
 
   // Themes palette
@@ -1369,38 +1369,32 @@ export const ScreenDrawingStudio: React.FC<ScreenDrawingProps> = (props) => {
       </div>
 
       {/* ------------------------------------------------------------------ */}
-      {/* HIDDEN OFFSCREEN EXPORT CONTAINER (Pre-renders all views for complete Multi-Page PDF) */}
+      {/* HIDDEN OFFSCREEN EXPORT CONTAINER (Drawing only — PDF adds its own Engineering Title Block) */}
       {/* ------------------------------------------------------------------ */}
-      <div style={{ position: 'absolute', left: '-9999px', top: 0, width: '900px', pointerEvents: 'none' }}>
-        <div id="export-view-front" style={{ width: '850px', background: currentTheme.bg, padding: '24px' }}>
+      <div style={{ position: 'absolute', left: '-9999px', top: 0, width: '1020px', pointerEvents: 'none' }}>
+        <div id="export-view-front" style={{ width: '980px', background: currentTheme.bg, padding: '44px 150px 24px 36px', boxSizing: 'border-box' }}>
           {renderFrontViewContent(currentTheme, true, false)}
-          {renderTitleBlock(currentTheme)}
         </div>
 
-        <div id="export-view-top" style={{ width: '850px', background: currentTheme.bg, padding: '24px' }}>
+        <div id="export-view-top" style={{ width: '850px', background: currentTheme.bg, padding: '24px', boxSizing: 'border-box' }}>
           {renderTopViewContent(currentTheme)}
-          {renderTitleBlock(currentTheme)}
         </div>
 
-        <div id="export-view-side" style={{ width: '850px', background: currentTheme.bg, padding: '24px' }}>
+        <div id="export-view-side" style={{ width: '850px', background: currentTheme.bg, padding: '24px', boxSizing: 'border-box' }}>
           {renderSideViewContent(currentTheme)}
-          {renderTitleBlock(currentTheme)}
         </div>
 
-        <div id="export-view-data" style={{ width: '850px', background: currentTheme.bg, padding: '24px' }}>
+        <div id="export-view-data" style={{ width: '850px', background: currentTheme.bg, padding: '24px', boxSizing: 'border-box' }}>
           {renderDataWiringContent(currentTheme)}
-          {renderTitleBlock(currentTheme)}
         </div>
 
-        <div id="export-view-power" style={{ width: '850px', background: currentTheme.bg, padding: '24px' }}>
+        <div id="export-view-power" style={{ width: '850px', background: currentTheme.bg, padding: '24px', boxSizing: 'border-box' }}>
           {renderPowerWiringContent(currentTheme)}
-          {renderTitleBlock(currentTheme)}
         </div>
 
         {props.isSigmaCabinet && (
-          <div id="export-view-cabinet-spec" style={{ width: '850px', background: currentTheme.bg, padding: '24px' }}>
+          <div id="export-view-cabinet-spec" style={{ width: '880px', background: currentTheme.bg, padding: '20px', boxSizing: 'border-box' }}>
             {renderCabinetDetailContent(currentTheme)}
-            {renderTitleBlock(currentTheme)}
           </div>
         )}
       </div>
