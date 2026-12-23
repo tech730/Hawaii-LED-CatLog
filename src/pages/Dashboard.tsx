@@ -314,7 +314,11 @@ const Dashboard: React.FC = () => {
   const typPowerPerSqm = isSigmaCabinet ? 150 : (isGobCabinet ? 160 : (isOutdoor ? 260 : 200));
   const powerMax = (parseFloat(totalArea) * maxPowerPerSqm).toFixed(0);
   const powerTyp = (parseFloat(totalArea) * typPowerPerSqm).toFixed(0);
-  const ampsMax = (Number(powerMax) / 230).toFixed(1);
+  const ampsMax = (Number(powerMax) / 230).toFixed(1); // Single-Phase 230V AC
+  const ampsAvg = (Number(powerTyp) / 230).toFixed(1);
+  const amps3PhMax = (Number(powerMax) / (Math.sqrt(3) * 400)).toFixed(1); // 3-Phase 400V AC per phase
+  const amps3PhAvg = (Number(powerTyp) / (Math.sqrt(3) * 400)).toFixed(1);
+  const branchMcbsNeeded = Math.max(1, Math.ceil(Number(powerMax) / 2400));
   
   const heatTyp = (Number(powerTyp) * 3.41).toFixed(0);
   const heatMax = (Number(powerMax) * 3.41).toFixed(0);
@@ -389,6 +393,8 @@ const Dashboard: React.FC = () => {
     { id: '10', group: 'p2', category: 'Refresh', label: 'Frequency', value: refreshRate, unit: 'Hz' },
     { id: '11', group: 'p2', category: 'Grayscale', label: 'Bit Depth', value: grayscale, unit: 'bit' },
     { id: '12', group: 'p2', category: 'Heat', label: 'Heat Output', value: `${heatTyp} / ${heatMax}`, unit: 'BTU/h' },
+    { id: '13', group: 'p2', category: 'Single-Phase Load (230V)', label: '1-Phase Amps', value: `${ampsMax} A (Max) / ${ampsAvg} A (Avg)`, unit: '1Ø 230V' },
+    { id: '14', group: 'p2', category: '3-Phase Load (400V)', label: '3-Phase Amps', value: `${amps3PhMax} A/ph (Max) / ${amps3PhAvg} A/ph (Avg)`, unit: '3Ø 400V' },
   ];
 
   const panelSpec = isRental
@@ -419,8 +425,9 @@ const Dashboard: React.FC = () => {
     { id: 'b11', item: 'Wall Mounting Bolts & Kit', model: 'M8 / Ø9mm Anchor & Bracket Set', qty: totalUnits * 4, spec: '4× M8 (580×408mm) & 4× Ø9.0 (580×432mm) per Cabinet' },
     { id: 'b12', item: 'Wall Mounting Sub-Frame', model: 'Slim Wall Mount Steel Frame', qty: `${Math.ceil((widthCols + 1) * parseFloat(totalHeight))} m`, spec: 'Aligned to 580mm (H) × 408/432mm (V) Cabinet Mounting Pitch' },
     { id: 'b13', item: 'Module Magnets', model: 'M4 Magnet Stud Pillars', qty: totalSigmaModules * 6, spec: '6 Magnets per 320x160mm LED Module (36 per Cabinet)' },
-    { id: 'b14', item: 'Total Weight', model: 'Calculated Structural Load (12 kg/m²)', qty: 1, spec: `~ ${totalWeight} kg` },
-    { id: 'b15', item: 'Power Consumption', model: 'Maximum Load @ 230V (<440 W/m²)', qty: 1, spec: `${powerMax}W (Max) / ${powerTyp}W (Avg) / ~ ${ampsMax}A` },
+    { id: 'b14', item: 'Electrical Power DB', model: `Isolator + 30mA RCCB + ${branchMcbsNeeded}× 16A MCB`, qty: 1, spec: `DB-to-Screen Feed: ${branchMcbsNeeded}× 3C 2.5mm² AC Circuits + PE Earth` },
+    { id: 'b15', item: 'Total Weight', model: 'Calculated Structural Load (12 kg/m²)', qty: 1, spec: `~ ${totalWeight} kg` },
+    { id: 'b16', item: 'Power Consumption', model: 'Max / Avg Electrical Load (<440 W/m²)', qty: 1, spec: `${powerMax}W Max / ${powerTyp}W Avg | 1-Phase (230V): ${ampsMax}A | 3-Phase (400V): ${amps3PhMax}A/ph` },
   ] : [
     { id: 'b1', item: 'LED Module', model: `${activeBrand.name} P${activePitch} ${panelTypeStr}`, qty: totalUnits, spec: `${panelSpec} Panel` },
     { id: 'b2', item: 'Receiving Card', model: receivingCardModelStr, qty: receivingCardQty, spec: receivingCardSpecStr },
@@ -435,8 +442,9 @@ const Dashboard: React.FC = () => {
     { id: 'b11', item: 'MS Tube 40x20mm', model: 'Mild Steel Tubing Sub-Frame', qty: `${Math.ceil((widthCols + 1) * parseFloat(totalHeight))} m`, spec: '20mm Depth Structural Sub-Assembly' },
     { id: 'b12', item: 'MS Tube 50x25mm', model: 'Mild Steel Main Tube Frame', qty: `${Math.ceil((widthCols / 2 + 1) * parseFloat(totalHeight))} m`, spec: '25mm Depth Main Structure (80mm Total)' },
     { id: 'b13', item: 'Module Magnets', model: 'M4 Magnet Stud Pillars', qty: totalUnits * 6, spec: '6 Magnets per LED Module' },
-    { id: 'b14', item: 'Total Weight', model: 'Calculated Structural Load', qty: 1, spec: `~ ${totalWeight} kg` },
-    { id: 'b15', item: 'Power Consumption', model: 'Maximum Load @ 230V', qty: 1, spec: `${powerMax}W (Max) / ~ ${ampsMax}A` },
+    { id: 'b14', item: 'Electrical Power DB', model: `Isolator + 30mA RCCB + ${branchMcbsNeeded}× 16A MCB`, qty: 1, spec: `DB-to-Screen Feed: ${branchMcbsNeeded}× 3C 2.5mm² AC Circuits + PE Earth` },
+    { id: 'b15', item: 'Total Weight', model: 'Calculated Structural Load', qty: 1, spec: `~ ${totalWeight} kg` },
+    { id: 'b16', item: 'Power Consumption', model: 'Max / Avg Electrical Load', qty: 1, spec: `${powerMax}W Max / ${powerTyp}W Avg | 1-Phase (230V): ${ampsMax}A | 3-Phase (400V): ${amps3PhMax}A/ph` },
   ];
 
   const portsRequired = Math.ceil(totalPixels / 650000);
@@ -700,7 +708,9 @@ const Dashboard: React.FC = () => {
           <div>
             <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}><Zap size={12} style={{marginRight:'4px'}}/>POWER (Max/Avg)</div>
             <div style={{ fontWeight: '700', fontSize: '1.2rem' }}>{powerMax}W / {powerTyp}W</div>
-            <div style={{ fontSize: '0.7rem', color: '#64748b', marginTop: '2px' }}>Electr: ~ {ampsMax}A @ 230V</div>
+            <div style={{ fontSize: '0.7rem', color: '#64748b', marginTop: '2px', fontWeight: '600' }}>
+              1Ø (230V): {ampsMax}A · 3Ø (400V): {amps3PhMax}A/ph
+            </div>
           </div>
           <div>
             <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}><LayoutGrid size={12} style={{marginRight:'4px'}}/>PORTS REQ</div>

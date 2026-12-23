@@ -847,9 +847,41 @@ export const ScreenDrawingStudio: React.FC<ScreenDrawingProps> = (props) => {
     );
   };
 
-  // 05: POWER DISTRIBUTION DIAGRAM (COLOR-CODED 2D PSU ZONES - MAX 3 COLS WIDE x MAX 6 ROWS HIGH REACH)
+  // 05: POWER DISTRIBUTION & DB-TO-SCREEN ELECTRICAL CABLING FLOW
   const renderPowerWiringContent = (theme: typeof currentTheme) => {
-    const ampsMax = (Number(props.powerMaxW) / 230).toFixed(1);
+    const powerMaxNum = Number(props.powerMaxW) || 0;
+    const amps1PhNum = powerMaxNum / 230;
+    const amps3PhNum = powerMaxNum / (Math.sqrt(3) * 400);
+    const amps1Ph = amps1PhNum.toFixed(1);
+    const amps3Ph = amps3PhNum.toFixed(1);
+
+    // Standard IEC MCB & Copper Cable Sizing (1.25x continuous load factor)
+    const pickBreaker = (amps: number) => {
+      const req = Math.max(10, amps * 1.25);
+      const sizes = [10, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250];
+      return sizes.find(s => s >= req) || Math.ceil(req / 50) * 50;
+    };
+    const pickCable = (breakerA: number) => {
+      if (breakerA <= 16) return '2.5mm²';
+      if (breakerA <= 25) return '4.0mm²';
+      if (breakerA <= 32) return '6.0mm²';
+      if (breakerA <= 50) return '10mm²';
+      if (breakerA <= 63) return '16mm²';
+      if (breakerA <= 100) return '25mm²';
+      return '35mm²';
+    };
+
+    const mcb1Ph = pickBreaker(amps1PhNum);
+    const mcb3Ph = pickBreaker(amps3PhNum);
+    const cable1Ph = pickCable(mcb1Ph);
+    const cable3Ph = pickCable(mcb3Ph);
+
+    // Branch 16A MCB Circuits from DB to Screen (max ~2400W / ~10.4A per 16A MCB)
+    const totalCircuits = Math.max(1, Math.ceil(powerMaxNum / 2400));
+    const drawnCircuits = Math.min(8, Math.min(props.widthCols, totalCircuits));
+    const wattsPerCircuit = Math.round(powerMaxNum / totalCircuits);
+    const ampsPerCircuit = (wattsPerCircuit / 230).toFixed(1);
+    const phaseLabels = ['L1 (R)', 'L2 (Y)', 'L3 (B)'];
 
     // Build PSU 2D Zones: 1 PSU per cabinet for fixed cabinets (Sigma/GOB), or physical cable reach for raw modules
     const psuZoneMap = new Map<number, { psuNum: number; zoneIdx: number; isCenter: boolean }>();
@@ -913,16 +945,25 @@ export const ScreenDrawingStudio: React.FC<ScreenDrawingProps> = (props) => {
           { bg: 'rgba(100, 116, 139, 0.18)', border: '#94a3b8', badge: '#1e293b' }
         ];
 
+    // DB SVG layout calculations
+    const dbMcbAreaStartX = 425;
+    const dbMcbAreaWidth = 400;
+    const mcbSlotW = dbMcbAreaWidth / drawnCircuits;
+    const mcbBoxW = Math.min(54, Math.max(36, mcbSlotW - 8));
+
     return (
-      <div style={{ position: 'relative', width: '100%', maxWidth: '850px', margin: '30px auto' }}>
-        {/* Header Banner */}
-        <div style={{ textAlign: 'center', marginBottom: '15px', color: theme.gridBorder, fontWeight: 'bold', fontSize: '0.82rem' }}>
-          {isOnePsuPerCabinet
-            ? `05: POWER DISTRIBUTION DIAGRAM | 5V DC PSUs (1 PER ${unitWidthMm}x${unitHeightMm}mm CABINET${props.isSigmaCabinet ? ` - ${subCols * subRows} MODS` : ''}): ${totalPSU} UNITS | AC LOAD: ~ ${ampsMax}A @ 230V (${props.powerMaxW}W MAX)`
-            : `05: POWER DISTRIBUTION DIAGRAM | 60A 5V DC PSUs (MAX 3 COLS x 6 ROWS REACH): ${totalPSU} ZONES | AC MAINS LOAD: ~ ${ampsMax}A @ 230V (${props.powerMaxW}W MAX)`}
+      <div style={{ position: 'relative', width: '100%', maxWidth: '850px', margin: '20px auto' }}>
+        {/* Header Banner with Both 1-Phase & 3-Phase Amps */}
+        <div style={{ textAlign: 'center', marginBottom: '12px', color: theme.gridBorder, fontWeight: 'bold', fontSize: '0.8rem', lineHeight: 1.4 }}>
+          <div>
+            05: ELECTRICAL POWER CABLING &amp; DB-TO-SCREEN FLOW | {totalPSU} PSUs | MAX LOAD: {props.powerMaxW}W
+          </div>
+          <div style={{ color: theme.textMain, fontSize: '0.76rem', marginTop: '2px' }}>
+            SINGLE-PHASE (230V): {amps1Ph}A (Rec. {mcb1Ph}A MCB) &nbsp;|&nbsp; 3-PHASE (400V): {amps3Ph}A / PHASE (Rec. {mcb3Ph}A TPN) &nbsp;|&nbsp; {totalCircuits} × 16A BRANCH CIRCUITS
+          </div>
         </div>
 
-        {/* Screen Module Rear Grid */}
+        {/* Screen Module / Cabinet Rear Power Grid */}
         <div style={{ 
           display: 'grid', 
           gridTemplateColumns: `repeat(${props.widthCols}, 1fr)`,
@@ -930,7 +971,7 @@ export const ScreenDrawingStudio: React.FC<ScreenDrawingProps> = (props) => {
           aspectRatio: `${props.totalWidthM} / ${props.totalHeightM}`,
           background: theme.gridFill,
           border: `2px solid ${theme.textMain}`,
-          boxShadow: '0 10px 25px rgba(0,0,0,0.3)',
+          boxShadow: '0 8px 20px rgba(0,0,0,0.25)',
           position: 'relative'
         }}>
           {Array.from({ length: props.totalUnits }).map((_, idx) => {
@@ -994,6 +1035,133 @@ export const ScreenDrawingStudio: React.FC<ScreenDrawingProps> = (props) => {
             );
           })}
         </div>
+
+        {/* DB-TO-SCREEN ELECTRICAL CABLING FLOW SCHEMATIC (Connected Directly Under Screen) */}
+        <svg viewBox="0 0 850 275" style={{ width: '100%', height: 'auto', display: 'block', marginTop: '2px' }}>
+          <defs>
+            <marker id={`pwrArr_${theme.bg.replace('#','')}`} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill={theme.gridBorder} />
+            </marker>
+          </defs>
+
+          {/* Feed Brackets & Upward AC Riser Lines from DB MCBs → Screen Bottom 220V Input */}
+          {Array.from({ length: drawnCircuits }).map((_, i) => {
+            const segW = 850 / drawnCircuits;
+            const segX1 = i * segW + 6;
+            const segX2 = (i + 1) * segW - 6;
+            const feedX = i * segW + segW / 2;
+            const mcbCenterX = dbMcbAreaStartX + i * mcbSlotW + mcbSlotW / 2;
+            // Staggered horizontal bus Y so cables never overlap
+            const turnY = 50 + (i % 4) * 11;
+
+            return (
+              <g key={`feed_${i}`}>
+                {/* Screen bottom zone feed bracket */}
+                <line x1={segX1} y1="10" x2={segX2} y2="10" stroke={theme.textSub} strokeWidth="1" strokeDasharray="3,2" />
+                <line x1={segX1} y1="6" x2={segX1} y2="10" stroke={theme.textSub} strokeWidth="1" />
+                <line x1={segX2} y1="6" x2={segX2} y2="10" stroke={theme.textSub} strokeWidth="1" />
+
+                {/* Orthogonal Cabling Path: MCB Top (y=154) -> turnY -> feedX -> Screen Bottom (y=12) */}
+                <polyline
+                  points={`${mcbCenterX},154 ${mcbCenterX},${turnY} ${feedX},${turnY} ${feedX},12`}
+                  fill="none"
+                  stroke={theme.gridBorder}
+                  strokeWidth="1.5"
+                  markerEnd={`url(#pwrArr_${theme.bg.replace('#','')})`}
+                />
+
+                {/* Circuit Feed Label */}
+                <rect x={feedX - 38} y="17" width="76" height="15" rx="2" fill={theme.bg} stroke={theme.gridBorder} strokeWidth="0.8" />
+                <text x={feedX} y="27.5" fill={theme.textMain} fontSize="8" fontWeight="bold" textAnchor="middle">
+                  FEED-{i + 1} ({ampsPerCircuit}A)
+                </text>
+              </g>
+            );
+          })}
+
+          {/* Riser Conduit Spec Label */}
+          <text x="200" y="96" fill={theme.textSub} fontSize="9.5" fontWeight="bold" textAnchor="middle">
+            {totalCircuits} × 3-Core 2.5mm² AC Cables (DB → Screen 220V In)
+          </text>
+          <text x="200" y="109" fill={theme.textSub} fontSize="8.5" textAnchor="middle">
+            {props.isSigmaCabinet ? 'Cabinet Loop: 220V Input (Bottom) → 220V Output (Top)' : 'Screen Internal Loop: AC Bus to 60A 5V DC PSUs'}
+          </text>
+
+          {/* ======================== LEFT BOX: INCOMING MAINS SUPPLY (1-PHASE & 3-PHASE) ======================== */}
+          <rect x="8" y="122" width="240" height="122" rx="5" fill={theme.gridFill} stroke={theme.textMain} strokeWidth="1.4" />
+          <rect x="8" y="122" width="240" height="22" rx="4" fill={theme.bg} stroke={theme.textMain} strokeWidth="1.2" />
+          <text x="128" y="136.5" fill={theme.gridBorder} fontSize="9.5" fontWeight="bold" textAnchor="middle">
+            INCOMING MAINS SUPPLY
+          </text>
+
+          {/* Single-Phase Block */}
+          <text x="18" y="160" fill={theme.gridBorder} fontSize="9" fontWeight="bold">SINGLE-PHASE (1Ø · 230V AC)</text>
+          <text x="18" y="173" fill={theme.textMain} fontSize="9.5" fontWeight="bold">Load: {amps1Ph} A  |  Main: {mcb1Ph}A MCB</text>
+          <text x="18" y="185" fill={theme.textSub} fontSize="8.3">Feeder Cable: 3-Core × {cable1Ph} Cu</text>
+
+          <line x1="18" y1="194" x2="238" y2="194" stroke={theme.textSub} strokeWidth="0.6" strokeDasharray="3,2" />
+
+          {/* 3-Phase Block */}
+          <text x="18" y="209" fill={theme.gridBorder} fontSize="9" fontWeight="bold">3-PHASE (3Ø · 400V AC BALANCED)</text>
+          <text x="18" y="222" fill={theme.textMain} fontSize="9.5" fontWeight="bold">Load: {amps3Ph} A / Phase  |  {mcb3Ph}A TPN</text>
+          <text x="18" y="234" fill={theme.textSub} fontSize="8.3">Feeder Cable: 5-Core × {cable3Ph} Cu (R-Y-B-N-E)</text>
+
+          {/* Main Feeder Arrow from Incoming Supply -> LED Power DB */}
+          <line x1="248" y1="184" x2="294" y2="184" stroke={theme.gridBorder} strokeWidth="2.2" markerEnd={`url(#pwrArr_${theme.bg.replace('#','')})`} />
+          <text x="271" y="176" fill={theme.textMain} fontSize="8" fontWeight="bold" textAnchor="middle">MAIN</text>
+          <text x="271" y="198" fill={theme.textSub} fontSize="7.5" textAnchor="middle">FEED</text>
+
+          {/* ======================== RIGHT BOX: LED POWER DB (DISTRIBUTION BOARD) ======================== */}
+          <rect x="298" y="122" width="544" height="122" rx="5" fill={theme.gridFill} stroke={theme.textMain} strokeWidth="1.5" />
+          <rect x="298" y="122" width="544" height="22" rx="4" fill={theme.bg} stroke={theme.textMain} strokeWidth="1.2" />
+          <text x="570" y="136.5" fill={theme.gridBorder} fontSize="9.5" fontWeight="bold" textAnchor="middle">
+            LED ELECTRICAL POWER DB (DISTRIBUTION BOARD) — {totalCircuits} × 16A OUTGOING CIRCUITS
+          </text>
+
+          {/* Main Isolator + 30mA RCCB inside DB */}
+          <rect x="310" y="154" width="96" height="58" rx="3" fill={theme.bg} stroke={theme.gridBorder} strokeWidth="1.2" />
+          <text x="358" y="169" fill={theme.textMain} fontSize="8.5" fontWeight="bold" textAnchor="middle">MAIN ISOLATOR</text>
+          <text x="358" y="182" fill={theme.gridBorder} fontSize="8" fontWeight="bold" textAnchor="middle">+ 30mA RCCB</text>
+          <text x="358" y="195" fill={theme.textSub} fontSize="7.5" textAnchor="middle">1Ø:{mcb1Ph}A / 3Ø:{mcb3Ph}A</text>
+          <text x="358" y="206" fill={theme.textSub} fontSize="7.2" textAnchor="middle">Surge Protector</text>
+
+          {/* Internal DB Copper Busbar feeding all Branch MCBs */}
+          <line x1="406" y1="184" x2={dbMcbAreaStartX + (drawnCircuits - 1) * mcbSlotW + mcbSlotW / 2} y2="184" stroke={theme.textMain} strokeWidth="1.8" />
+
+          {/* Branch 16A MCBs inside DB */}
+          {Array.from({ length: drawnCircuits }).map((_, i) => {
+            const mcbCenterX = dbMcbAreaStartX + i * mcbSlotW + mcbSlotW / 2;
+            const boxX = mcbCenterX - mcbBoxW / 2;
+            return (
+              <g key={`mcb_${i}`}>
+                <rect x={boxX} y="154" width={mcbBoxW} height="58" rx="3" fill={theme.bg} stroke={theme.textMain} strokeWidth="1.1" />
+                <text x={mcbCenterX} y="168" fill={theme.textMain} fontSize="8" fontWeight="bold" textAnchor="middle">
+                  MCB-{i + 1}
+                </text>
+                <text x={mcbCenterX} y="181" fill={theme.gridBorder} fontSize="8" fontWeight="bold" textAnchor="middle">
+                  16A
+                </text>
+                <text x={mcbCenterX} y="193" fill={theme.textSub} fontSize="7" textAnchor="middle">
+                  {phaseLabels[i % 3]}
+                </text>
+                <text x={mcbCenterX} y="205" fill={theme.textSub} fontSize="6.8" textAnchor="middle">
+                  {wattsPerCircuit}W
+                </text>
+              </g>
+            );
+          })}
+
+          {/* Dedicated PE Earth Busbar at bottom of DB */}
+          <line x1="310" y1="228" x2="830" y2="228" stroke={theme.textSub} strokeWidth="1.2" strokeDasharray="5,3" />
+          <text x="570" y="239" fill={theme.textSub} fontSize="8.2" fontWeight="bold" textAnchor="middle">
+            PE EARTH BUSBAR — DEDICATED 4.0mm² EARTH GROUNDING WIRE CONNECTED TO LED SCREEN METAL STRUCTURE
+          </text>
+
+          {/* Bottom Flow Caption */}
+          <text x="425" y="264" fill={theme.textSub} fontSize="9.5" fontWeight="bold" textAnchor="middle">
+            POWER FLOW: INCOMING MAINS → MAIN ISOLATOR &amp; RCCB → {totalCircuits}× 16A MCBs → 3C 2.5mm² CABLES → LED SCREEN 220V INPUT
+          </text>
+        </svg>
       </div>
     );
   };
@@ -1231,7 +1399,7 @@ export const ScreenDrawingStudio: React.FC<ScreenDrawingProps> = (props) => {
       <div>
         <div style={{ fontWeight: 'bold', marginBottom: '4px' }}>ELECTRICAL & STRUCTURE</div>
         <div style={{ color: theme.textSub }}>Controller: {props.processor}</div>
-        <div style={{ color: theme.textSub }}>Power Supply: {props.powerSupply} ({props.powerMaxW}W Max)</div>
+        <div style={{ color: theme.textSub }}>Power: {props.powerMaxW}W Max | 1Ø (230V): {(Number(props.powerMaxW) / 230).toFixed(1)}A | 3Ø (400V): {(Number(props.powerMaxW) / (Math.sqrt(3) * 400)).toFixed(1)}A/ph</div>
         <div style={{ color: theme.textSub }}>Receiver Cards: {props.receivingCardQty} Units {props.receivingCardModel ? `(${props.receivingCardModel})` : ''}</div>
         <div style={{ color: theme.textSub }}>Frame: {props.isSigmaCabinet ? `640x480 Cabinet (74mm Depth · 4-Ø9.0 @ 580x432 / 4-M8 @ 580x408)` : 'GI Sheet 2mm + MS Tube 40x20 & 50x25mm'}</div>
       </div>
