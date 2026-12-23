@@ -64,6 +64,8 @@ export const ScreenDrawingStudio: React.FC<ScreenDrawingProps> = (props) => {
   const subRows = props.isSigmaCabinet ? (props.cabinetModuleRows || 3) : 1;
   const modUnitW = Math.round(unitWidthMm / subCols);
   const modUnitH = Math.round(unitHeightMm / subRows);
+  const isDenseGrid = props.widthCols > 8 || props.heightRows > 8;
+  const isUltraDenseGrid = props.widthCols > 14 || props.heightRows > 12;
   const structureSpecText = props.isSigmaCabinet
     ? `74.0mm Depth (57.0mm Body) | 640x480mm Cabinet | 4-Dia9.0 (580x432) / 4-M8 (580x408)`
     : '80mm Depth | GI Sheet 2mm + MS Tube 40x20 & 50x25mm';
@@ -260,11 +262,21 @@ export const ScreenDrawingStudio: React.FC<ScreenDrawingProps> = (props) => {
                   ))}
                 </div>
               )}
-              <span style={{ fontSize: '0.6rem', color: theme.textSub, position: 'relative', zIndex: 1, fontWeight: props.isSigmaCabinet ? 'bold' : 'normal' }}>
-                {unitWidthMm}x{unitHeightMm}
-              </span>
-              {props.isSigmaCabinet && (
-                <span style={{ fontSize: '0.48rem', color: theme.dimLine, position: 'relative', zIndex: 1 }}>
+              {props.widthCols <= 18 && (
+                <span style={{
+                  fontSize: isUltraDenseGrid ? '0.42rem' : (isDenseGrid ? '0.5rem' : '0.6rem'),
+                  color: theme.textSub,
+                  position: 'relative',
+                  zIndex: 1,
+                  fontWeight: props.isSigmaCabinet ? 'bold' : 'normal',
+                  whiteSpace: 'nowrap',
+                  lineHeight: 1.1
+                }}>
+                  {unitWidthMm}x{unitHeightMm}
+                </span>
+              )}
+              {props.isSigmaCabinet && !isDenseGrid && (
+                <span style={{ fontSize: '0.46rem', color: theme.dimLine, position: 'relative', zIndex: 1, whiteSpace: 'nowrap', lineHeight: 1.1 }}>
                   {subCols * subRows}× {modUnitW}x{modUnitH}
                 </span>
               )}
@@ -766,7 +778,7 @@ export const ScreenDrawingStudio: React.FC<ScreenDrawingProps> = (props) => {
                   flexDirection: 'column',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  padding: '4px',
+                  padding: isDenseGrid ? '2px' : '4px',
                   position: 'relative',
                   overflow: 'hidden'
                 }}
@@ -774,29 +786,37 @@ export const ScreenDrawingStudio: React.FC<ScreenDrawingProps> = (props) => {
                 {isRCStart ? (
                   <div style={{ 
                     width: '92%', 
-                    height: '70%', 
+                    height: isDenseGrid ? '78%' : '70%', 
                     background: zoneColor.badge, 
-                    borderRadius: '4px',
+                    borderRadius: isDenseGrid ? '3px' : '4px',
                     display: 'flex',
                     flexDirection: 'column',
                     alignItems: 'center',
                     justifyContent: 'center',
                     color: '#fff',
-                    fontSize: '0.62rem',
+                    fontSize: isUltraDenseGrid ? '0.46rem' : (isDenseGrid ? '0.54rem' : '0.62rem'),
                     fontWeight: 'bold',
+                    lineHeight: 1.1,
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
                     boxShadow: '0 2px 5px rgba(0,0,0,0.4)',
-                    border: '1.5px solid #fff'
+                    border: isDenseGrid ? '1px solid #fff' : '1.5px solid #fff',
+                    padding: '1px 2px'
                   }}>
                     <span>RC-{rcNum}</span>
-                    <span style={{ fontSize: '0.45rem', opacity: 0.95 }}>
-                      {props.isSigmaCabinet ? `${subCols * subRows} MODS · CAT6→` : (isCabinetMode ? 'CAT6 LOOP→' : 'FEED')}
-                    </span>
+                    {!isDenseGrid && (
+                      <span style={{ fontSize: '0.44rem', opacity: 0.95, marginTop: '1px' }}>
+                        {props.isSigmaCabinet ? `${subCols * subRows} MODS` : (isCabinetMode ? 'CAT6→' : 'FEED')}
+                      </span>
+                    )}
                   </div>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', opacity: 0.9 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '3px', marginTop: '3px' }}>
-                      <div style={{ width: '5px', height: '5px', borderRadius: '50%', background: zoneColor.border }} />
-                      <span style={{ fontSize: '0.45rem', color: zoneColor.border, fontWeight: 'bold' }}>CAT6 LOOP→</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '2px', marginTop: '2px' }}>
+                      <div style={{ width: '4px', height: '4px', borderRadius: '50%', background: zoneColor.border }} />
+                      <span style={{ fontSize: isDenseGrid ? '0.4rem' : '0.45rem', color: zoneColor.border, fontWeight: 'bold', whiteSpace: 'nowrap' }}>
+                        {isDenseGrid ? '→' : 'CAT6 LOOP→'}
+                      </span>
                     </div>
                   </div>
                 )}
@@ -908,37 +928,45 @@ export const ScreenDrawingStudio: React.FC<ScreenDrawingProps> = (props) => {
                   flexDirection: 'column',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  padding: '4px',
+                  padding: isDenseGrid ? '2px' : '4px',
                   position: 'relative',
                   overflow: 'hidden'
                 }}
               >
                 {psuInfo.isCenter ? (
                   <div style={{ 
-                    width: '90%', 
-                    height: '65%', 
+                    width: '92%', 
+                    height: isDenseGrid ? '78%' : '68%', 
                     background: zoneColor.badge, 
-                    borderRadius: '4px',
+                    borderRadius: isDenseGrid ? '3px' : '4px',
                     display: 'flex',
                     flexDirection: 'column',
                     alignItems: 'center',
                     justifyContent: 'center',
                     color: '#fff',
-                    fontSize: '0.62rem',
+                    fontSize: isUltraDenseGrid ? '0.44rem' : (isDenseGrid ? '0.52rem' : '0.62rem'),
                     fontWeight: 'bold',
+                    lineHeight: 1.1,
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
                     boxShadow: '0 2px 5px rgba(0,0,0,0.3)',
-                    border: '1.5px solid #fff'
+                    border: isDenseGrid ? '1px solid #fff' : '1.5px solid #fff',
+                    padding: '1px 2px'
                   }}>
-                    <span>PSU-{psuInfo.psuNum}</span>
-                    <span style={{ fontSize: '0.48rem', opacity: 0.95 }}>
-                      {props.isSigmaCabinet ? '220V IN→OUT' : '60A (5V DC)'}
-                    </span>
+                    <span>{isUltraDenseGrid ? `P-${psuInfo.psuNum}` : `PSU-${psuInfo.psuNum}`}</span>
+                    {!isDenseGrid && (
+                      <span style={{ fontSize: '0.44rem', opacity: 0.95, marginTop: '1px' }}>
+                        {props.isSigmaCabinet ? '220V IN→OUT' : '60A (5V DC)'}
+                      </span>
+                    )}
                   </div>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', opacity: 0.9 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '3px', marginTop: '3px' }}>
-                      <div style={{ width: '5px', height: '5px', borderRadius: '50%', background: zoneColor.border }} />
-                      <span style={{ fontSize: '0.45rem', color: zoneColor.border, fontWeight: 'bold' }}>5V DC→</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '2px', marginTop: '2px' }}>
+                      <div style={{ width: '4px', height: '4px', borderRadius: '50%', background: zoneColor.border }} />
+                      <span style={{ fontSize: isDenseGrid ? '0.4rem' : '0.45rem', color: zoneColor.border, fontWeight: 'bold', whiteSpace: 'nowrap' }}>
+                        {isDenseGrid ? '→' : '5V DC→'}
+                      </span>
                     </div>
                   </div>
                 )}
